@@ -1,15 +1,14 @@
 """Post-training quantization with a bit-exact integer contract.
 
-Scheme (documented in docs/model_ladder.md):
+Fixed-point layout (documented in docs/model_ladder.md):
 
-* one activation scale for the whole network (`s_act`), int8;
-* per-tensor symmetric weight scales (`s_w`), int8 `[-127, 127]` or int4 `[-7, 7]`;
-* bias folded into the int32 accumulator: ``b_q = round(b / (s_act * s_w))``;
-* one requantization per linear: ``y = clamp((acc * mult + 2^(shift-1)) >> shift)``
-  with ``mult/shift ≈ (s_act * s_w) / s_act = s_w``... see :func:`requant_params`.
-
-The multiplier is chosen in ``[2**14, 2**15)`` with a fixed shift of 15, which
-keeps the 32-bit accumulator safe while leaving ~15 bits of precision.
+* ``S_NORM = 2/127``: scale of the residual stream and of every norm output;
+* ``S_GAMMA = 4/127``: scale of the learned RMSNorm gains;
+* ``s_emb``: embedding table scale, requantized to ``S_NORM`` on entry;
+* ``s_qkv``, ``s_ctx``, ``s_ff``, ``s_res``: per-domain activation scales;
+* ``s_logit``: output head scale (only the argmax matters);
+* weights: per-tensor symmetric int8 ``[-127, 127]`` (or int4 ``[-7, 7]``),
+  with one int64 multiplier + shift per linear.
 """
 
 from __future__ import annotations
@@ -21,11 +20,14 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch import nn
 
 from ..models.spec import ModelSpec
 
-SHIFT = 15
+S_NORM = 2.0 / 127.0
+S_GAMMA = 4.0 / 127.0
+NORM_FACTOR = int(round(S_GAMMA / S_NORM))  # 2
+
+MAX_SHIFT = 40
 EXP_LUT_SIZE = 256
 EXP_LUT_DIVISOR = 24.0
 
@@ -40,15 +42,8 @@ def exp_lut() -> np.ndarray:
     return table
 
 
-MAX_SHIFT = 40  # keeps acc(32-bit) * mult(31-bit) inside int64
-
-
 def requant_params(ratio: float, max_shift: int = MAX_SHIFT) -> tuple[int, int]:
-    """Return (mult, shift) for ``y = (acc * mult + 2^(shift-1)) >> shift``.
-
-    The multiplier is normalized into [2**30, 2**31) so small weight scales still
-    keep ~30 bits of precision, while the product stays inside int64.
-    """
+    """Return (mult, shift) for ``y = (acc * mult + 2^(shift-1)) >> shift``."""
     if ratio <= 0:
         raise ValueError(f"requant ratio {ratio!r} must be positive")
     exponent = math.floor(math.log2(ratio))
@@ -73,7 +68,6 @@ class QuantizedModel:
     biases: dict[str, np.ndarray] = field(default_factory=dict)
     requant: dict[str, tuple[int, int]] = field(default_factory=dict)
 
-    # -- io --------------------------------------------------------------
     def save(self, path: str | Path) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -96,8 +90,7 @@ class QuantizedModel:
     @classmethod
     def load(cls, path: str | Path) -> QuantizedModel:
         with np.load(Path(path), allow_pickle=False) as data:
-            meta = json.loads(str(data["meta"].item()))
-            model = cls(meta=meta, s_act=float(data["s_act"]))
+            model = cls(meta=json.loads(str(data["meta"].item())), s_act=float(data["s_act"]))
             for key in data.files:
                 if key.startswith("w__"):
                     model.weights[key[3:]] = data[key].astype(np.int8)
@@ -107,8 +100,7 @@ class QuantizedModel:
                     model.biases[key[3:]] = data[key].astype(np.int32)
                 elif key.startswith("m__"):
                     name = key[3:]
-                    shift = int(data[f"sh__{name}"])
-                    model.requant[name] = (int(data[key]), shift)
+                    model.requant[name] = (int(data[key]), int(data[f"sh__{name}"]))
         return model
 
     @property
@@ -124,97 +116,125 @@ class QuantizedModel:
         return int(self.meta["vocab_size"])
 
     def weight_bytes(self) -> int:
-        """Bytes on the device (int4 packs two values per byte)."""
         total = 0
         for value in self.weights.values():
-            if self.meta["bits"] == 4:
-                total += (value.size + 1) // 2
-            else:
-                total += value.size
+            total += (value.size + 1) // 2 if self.meta["bits"] == 4 else value.size
         return total
 
 
 # --------------------------------------------------------------------------
 # calibration
 # --------------------------------------------------------------------------
-def _attach_stats(model: nn.Module) -> tuple[dict[str, float], list]:
-    stats: dict[str, float] = {}
-    handles = []
+_STATS: dict[str, float] = {}
+
+
+def _attach_stats(model: torch.nn.Module) -> list:
+    _STATS.clear()
 
     def record(name: str, tensor: torch.Tensor) -> None:
         peak = float(tensor.detach().abs().max().item())
-        stats[name] = max(stats.get(name, 0.0), peak)
+        _STATS[name] = max(_STATS.get(name, 0.0), peak)
 
-    def linear_hook(name: str):
-        def hook(module, inputs, output):
-            record(f"{name}.in", inputs[0])
-            record(f"{name}.out", output)
-
-        return hook
-
+    handles = []
     for name, module in model.named_modules():
-        if isinstance(module, nn.Linear):
-            handles.append(module.register_forward_hook(linear_hook(name)))
-        elif isinstance(module, nn.Embedding):
-            handles.append(
-                module.register_forward_hook(lambda m, i, o, n=name: record(f"{n}.out", o))
-            )
-        elif name and module.__class__.__name__ == "Block":
+        if isinstance(module, torch.nn.Linear):
+            def linear_hook(m, inputs, output, n=name):
+                record(f"{n}.in", inputs[0])
+                record(f"{n}.out", output)
+
+            handles.append(module.register_forward_hook(linear_hook))
+        elif isinstance(module, torch.nn.Embedding):
+            def emb_hook(m, inputs, output, n=name):
+                record(f"{n}.out", output)
+
+            handles.append(module.register_forward_hook(emb_hook))
+        elif module.__class__.__name__ == "Block":
             def block_hook(m, inputs, output, n=name, blk=module):
-                x = inputs[0]
-                q = blk.q(x)
-                k = blk.k(x)
-                scores = q @ k.transpose(-1, -2)
-                record(f"{n}.scores", scores)
+                hidden = blk.norm1(inputs[0])
+                record(f"{n}.scores", blk.q(hidden) @ blk.k(hidden).transpose(-1, -2))
 
             handles.append(module.register_forward_hook(block_hook))
-    return stats, handles
+    return handles
 
 
 @torch.no_grad()
-def calibrate(model: nn.Module, inputs: list[torch.Tensor], spec: ModelSpec) -> dict[str, float]:
+def calibrate(model: torch.nn.Module, batches: list[torch.Tensor], spec: ModelSpec) -> dict[str, float]:
     model.eval()
-    stats: dict[str, float] = {}
-    handles = []
-    h_stats, handles = _attach_stats(model)
-    for batch in inputs:
+    handles = _attach_stats(model)
+    for batch in batches:
         model(batch)
     for handle in handles:
         handle.remove()
-    stats.update(h_stats)
+    stats = dict(_STATS)
     if not stats:
         raise RuntimeError("calibration collected no statistics")
     return stats
 
 
 # --------------------------------------------------------------------------
+# scales
+# --------------------------------------------------------------------------
+def _peak(calib: dict[str, float], *keys: str) -> float:
+    values = [calib[k] for k in keys if k in calib]
+    return max(values) if values else 1.0
+
+
+def compute_scales(spec: ModelSpec, calib: dict[str, float]) -> dict[str, float]:
+    if spec.kind == "mlp":
+        res = _peak(calib, "heads.0.in", "heads.1.in", "heads.2.in")
+        qkv = ctx = ff = 1.0
+    else:
+        res_keys: list[str] = []
+        qkv_keys: list[str] = []
+        ctx_keys: list[str] = []
+        ff_keys: list[str] = []
+        for layer in range(spec.n_layers):
+            prefix = f"blocks.{layer}"
+            res_keys += [f"{prefix}.proj.out", f"{prefix}.fc2.out"]
+            qkv_keys += [f"{prefix}.q.out", f"{prefix}.k.out", f"{prefix}.v.out"]
+            ctx_keys.append(f"{prefix}.proj.in")
+            ff_keys.append(f"{prefix}.fc1.out")
+        res = _peak(calib, *res_keys)
+        qkv = _peak(calib, *qkv_keys)
+        ctx = _peak(calib, *ctx_keys)
+        ff = _peak(calib, *ff_keys)
+    return {
+        "norm": S_NORM,
+        "gamma": S_GAMMA,
+        "emb": _peak(calib, "tok.out", "pos.out") / 127.0,
+        "res": max(res, 1e-6) / 127.0,
+        "qkv": max(qkv, 1e-6) / 127.0,
+        "ctx": max(ctx, 1e-6) / 127.0,
+        "ff": max(ff, 1e-6) / 127.0,
+        "logit": max(_peak(calib, "head.out", "heads.0.out"), 1e-6) / 127.0,
+    }
+
+
+# --------------------------------------------------------------------------
 # quantization
 # --------------------------------------------------------------------------
-def _quantize_tensor(tensor: torch.Tensor, bits: int) -> tuple[np.ndarray, float]:
+def _quantize_weight(tensor: torch.Tensor, bits: int) -> tuple[np.ndarray, float]:
     array = tensor.detach().cpu().numpy().astype(np.float32)
     qmax = 127 if bits == 8 else 7
     peak = float(np.abs(array).max()) if array.size else 0.0
     if peak == 0.0:
         return np.zeros_like(array, dtype=np.int8), 1.0
     scale = peak / qmax
-    quantized = np.clip(np.round(array / scale), -qmax, qmax).astype(np.int8)
-    return quantized, scale
+    return np.clip(np.round(array / scale), -qmax, qmax).astype(np.int8), scale
 
 
-def _linear_names(spec: ModelSpec) -> list[str]:
-    names: list[str] = []
+def linear_names(spec: ModelSpec) -> list[str]:
     if spec.kind == "transformer":
+        names: list[str] = []
         for layer in range(spec.n_layers):
             names += [f"L{layer}.{part}" for part in ("q", "k", "v", "proj", "fc1", "fc2")]
-        names.append("head")
-    elif spec.kind == "mlp":
-        names += ["H0", "H1", "H2"]
-    else:  # pragma: no cover - gru is not part of this release
-        raise ValueError(f"unsupported kind {spec.kind!r}")
-    return names
+        return names + ["head"]
+    if spec.kind == "mlp":
+        return ["H0", "H1", "H2"]
+    raise ValueError(f"unsupported kind {spec.kind!r}")
 
 
-def _module_for(model: nn.Module, name: str) -> nn.Module:
+def _module_for(model: torch.nn.Module, name: str) -> torch.nn.Linear:
     if name == "head":
         return model.head
     if name.startswith("H"):
@@ -223,68 +243,99 @@ def _module_for(model: nn.Module, name: str) -> nn.Module:
     return getattr(model.blocks[int(layer[1:])], part)
 
 
-def quantize_model(model: nn.Module, spec: ModelSpec, vocab_size: int, calib: dict[str, float]) -> QuantizedModel:
+def _linear_scales(spec: ModelSpec, name: str, scales: dict[str, float]) -> tuple[float, float]:
+    part = name.split(".")[-1]
+    if spec.kind == "mlp":
+        return S_NORM, scales["logit"]
+    if part in {"q", "k", "v"}:
+        return S_NORM, scales["qkv"]
+    if part == "fc1":
+        return S_NORM, scales["ff"]
+    if part == "fc2":
+        return scales["ff"], scales["res"]
+    if part == "proj":
+        return scales["ctx"], scales["res"]
+    if part == "head":
+        return S_NORM, scales["logit"]
+    raise ValueError(f"unknown linear {name!r}")
+
+
+def quantize_model(
+    model: torch.nn.Module, spec: ModelSpec, vocab_size: int, calib: dict[str, float]
+) -> QuantizedModel:
     model.eval()
     if hasattr(model, "fold_constants"):
         model.fold_constants()
 
-    activation_keys = [k for k in calib if not k.endswith(".scores")]
-    peak = max(calib[k] for k in activation_keys)
-    s_act = peak / 127.0 if peak > 0 else 1.0
-
-    q = QuantizedModel(
-        meta={
-            "id": spec.id,
-            "kind": spec.kind,
-            "bits": spec.bits,
-            "vocab_size": vocab_size,
-            "d_model": spec.d_model,
-            "n_layers": spec.n_layers,
-            "n_heads": spec.n_heads,
-            "d_ff": spec.d_ff,
-            "ctx": spec.ctx,
-            "d_head": spec.d_head,
-            "s_act": s_act,
-            "exp_lut_divisor": EXP_LUT_DIVISOR,
-            "shift": SHIFT,
-        },
-        s_act=s_act,
-    )
+    scales = compute_scales(spec, calib)
+    meta = {
+        "id": spec.id,
+        "kind": spec.kind,
+        "bits": spec.bits,
+        "vocab_size": vocab_size,
+        "d_model": spec.d_model,
+        "n_layers": spec.n_layers,
+        "n_heads": spec.n_heads,
+        "d_ff": spec.d_ff,
+        "ctx": spec.ctx,
+        "d_head": spec.d_head,
+        "s_act": S_NORM,
+        "s_norm": S_NORM,
+        "s_gamma": S_GAMMA,
+        "norm_factor": NORM_FACTOR,
+        "s_emb": scales["emb"],
+        "s_res": scales["res"],
+        "s_qkv": scales["qkv"],
+        "s_ctx": scales["ctx"],
+        "s_ff": scales["ff"],
+        "s_logit": scales["logit"],
+        "exp_lut_divisor": EXP_LUT_DIVISOR,
+    }
+    q = QuantizedModel(meta=meta, s_act=S_NORM)
 
     with torch.no_grad():
-        # Embeddings share the activation scale, so their stored integers are
-        # directly readable in the same fixed-point domain.
         qmax = 127 if spec.bits == 8 else 7
-        tok = np.clip(
-            np.round(model.tok.weight.detach().cpu().numpy() / s_act), -qmax, qmax
+        s_emb = scales["emb"]
+        q.weights["tok"] = np.clip(
+            np.round(model.tok.weight.detach().cpu().numpy() / s_emb), -qmax, qmax
         ).astype(np.int8)
-        q.weights["tok"] = tok
-        q.scales["tok"] = s_act
+        q.scales["tok"] = s_emb
         if hasattr(model, "pos"):
-            pos = np.clip(
-                np.round(model.pos.weight.detach().cpu().numpy() / s_act), -qmax, qmax
+            q.weights["pos"] = np.clip(
+                np.round(model.pos.weight.detach().cpu().numpy() / s_emb), -qmax, qmax
             ).astype(np.int8)
-            q.weights["pos"] = pos
-            q.scales["pos"] = s_act
+            q.scales["pos"] = s_emb
+        q.requant["emb"] = requant_params(s_emb / S_NORM)
 
-        # int4 weights use their own scale; force the value range to ±7.
-        for name in _linear_names(spec):
-            module: nn.Linear = _module_for(model, name)  # type: ignore[assignment]
-            weight, w_scale = _quantize_tensor(module.weight, spec.bits)
+        if spec.kind == "transformer":
+            for layer in range(spec.n_layers):
+                block = model.blocks[layer]
+                for norm_name in ("norm1", "norm2", "post1", "post2"):
+                    gamma = getattr(block, norm_name).weight.detach().cpu().numpy()
+                    q.weights[f"L{layer}.{norm_name}"] = np.clip(
+                        np.round(gamma / S_GAMMA), -127, 127
+                    ).astype(np.int8)
+                    q.scales[f"L{layer}.{norm_name}"] = S_GAMMA
+                q.requant[f"L{layer}.res"] = requant_params(S_NORM / scales["res"])
+
+        for name in linear_names(spec):
+            module = _module_for(model, name)
+            weight, w_scale = _quantize_weight(module.weight, spec.bits)
             q.weights[name] = weight
             q.scales[name] = w_scale
+            s_in, s_out = _linear_scales(spec, name, scales)
             if module.bias is None:
                 q.biases[name] = np.zeros(weight.shape[0], dtype=np.int32)
             else:
                 bias = module.bias.detach().cpu().numpy().astype(np.float64)
-                q.biases[name] = np.round(bias / (s_act * w_scale)).astype(np.int32)
-            q.requant[name] = requant_params((s_act * w_scale) / s_act)
+                q.biases[name] = np.round(bias / (s_in * w_scale)).astype(np.int32)
+            q.requant[name] = requant_params((s_in * w_scale) / s_out)
 
         if spec.kind == "transformer":
             for layer in range(spec.n_layers):
-                scores_peak = calib.get(f"blocks.{layer}.scores", 1.0)
-                s_score = max(scores_peak, 1e-6) / 127.0
-                q.meta.setdefault("scores", {})[f"L{layer}"] = s_score
-                q.requant[f"L{layer}.att"] = requant_params((s_act * s_act) / s_score)
-                q.requant[f"L{layer}.attn"] = requant_params(1.0 / 255.0)
+                s_score = max(calib.get(f"blocks.{layer}.scores", 1.0), 1e-6) / 127.0
+                q.requant[f"L{layer}.att"] = requant_params((scales["qkv"] ** 2) / s_score)
+                q.requant[f"L{layer}.attn"] = requant_params(
+                    (scales["qkv"] / 255.0) / scales["ctx"]
+                )
     return q

@@ -1,10 +1,16 @@
 """Minimal causal transformer (prefix LM) used by M-R3, M-R4a and M-R4b.
 
-Integer-friendly choices (see docs/model_ladder.md):
-  * no LayerNorm/RMSNorm: residual branches are scaled by a fixed gain;
-  * ReLU FFN;
-  * fixed attention scale folded into the query weights at export time.
-Nothing here is data-dependent, so the integer kernel reproduces it exactly.
+Integer-friendly design (see docs/model_ladder.md):
+
+* every sublayer is followed by an RMSNorm, so the residual stream is always
+  renormalized to the fixed int8 scale ``S_NORM = 2/127``. This is what makes a
+  single-scale int8 pipeline work at all: an unnormalized residual grows two
+  orders of magnitude above the embeddings and would be quantized to a couple of
+  levels;
+* the learned gain uses ``S_GAMMA = 4/127``, so the integer kernel computes
+  ``y = 2 * gamma_q * x_q / rms`` with no floats;
+* ReLU FFN, and the residual branch gains plus the 1/sqrt(d_head) attention
+  scale are folded into the following weights at export time.
 """
 
 from __future__ import annotations
@@ -16,6 +22,21 @@ from torch import nn
 
 from .spec import ModelSpec
 
+S_NORM = 2.0 / 127.0
+S_GAMMA = 4.0 / 127.0
+NORM_FACTOR = int(round(S_GAMMA / S_NORM))  # 2
+
+
+class RMSNorm(nn.Module):
+    def __init__(self, d_model: int, eps: float = 1e-6) -> None:
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(d_model))
+        self.eps = eps
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        rms = x.pow(2).mean(dim=-1, keepdim=True).add(self.eps).sqrt()
+        return x / rms * self.weight
+
 
 class Block(nn.Module):
     def __init__(self, spec: ModelSpec) -> None:
@@ -24,6 +45,11 @@ class Block(nn.Module):
         self.n_heads = spec.n_heads
         self.d_head = spec.d_head
         self.gain = 0.5
+        self._folded = False
+        self.norm1 = RMSNorm(d)   # attention input
+        self.norm2 = RMSNorm(d)   # FFN input
+        self.post1 = RMSNorm(d)   # after the attention residual add
+        self.post2 = RMSNorm(d)   # after the FFN residual add
         self.q = nn.Linear(d, d)
         self.k = nn.Linear(d, d)
         self.v = nn.Linear(d, d)
@@ -35,29 +61,27 @@ class Block(nn.Module):
             nn.init.normal_(layer.weight, std=0.06)
             nn.init.zeros_(layer.bias)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        batch, seq, d = x.shape
+    def attention(self, hidden: torch.Tensor) -> torch.Tensor:
+        batch, seq, d = hidden.shape
         shape = (batch, seq, self.n_heads, self.d_head)
-        q = self.q(x).view(shape).transpose(1, 2)     # [B, H, T, dh]
-        k = self.k(x).view(shape).transpose(1, 2)
-        v = self.v(x).view(shape).transpose(1, 2)
+        q = self.q(hidden).view(shape).transpose(1, 2)   # [B, H, T, dh]
+        k = self.k(hidden).view(shape).transpose(1, 2)
+        v = self.v(hidden).view(shape).transpose(1, 2)
         scores = (q @ k.transpose(-1, -2)) / math.sqrt(self.d_head)
-        mask = torch.triu(torch.ones(seq, seq, dtype=torch.bool, device=x.device), diagonal=1)
+        mask = torch.triu(torch.ones(seq, seq, dtype=torch.bool, device=hidden.device), diagonal=1)
         scores = scores.masked_fill(mask, float("-inf"))
-        weights = torch.softmax(scores, dim=-1)
-        weights = self.dropout(weights)
-        context = (weights @ v).transpose(1, 2).reshape(batch, seq, d)
-        x = x + self.gain * self.proj(context)
-        hidden = torch.relu(self.fc1(x))
-        x = x + self.gain * self.fc2(self.dropout(hidden))
-        return x
+        weights = self.dropout(torch.softmax(scores, dim=-1))
+        return (weights @ v).transpose(1, 2).reshape(batch, seq, d)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = self.post1(x + self.gain * self.proj(self.attention(self.norm1(x))))
+        hidden = torch.relu(self.fc1(self.norm2(x)))
+        return self.post2(x + self.gain * self.fc2(self.dropout(hidden)))
 
     def fold_constants(self) -> None:
-        """Fold the branch gain and the 1/sqrt(d_head) attention scale into weights.
-
-        Called once before quantization so the integer kernel needs neither a
-        float gain nor a square root.
-        """
+        """Fold the branch gain and the 1/sqrt(d_head) attention scale into weights."""
+        if self._folded:
+            return
         with torch.no_grad():
             self.proj.weight.mul_(self.gain)
             self.proj.bias.mul_(self.gain)
@@ -67,6 +91,7 @@ class Block(nn.Module):
             self.q.weight.mul_(scale)
             self.q.bias.mul_(scale)
             self.gain = 1.0
+            self._folded = True
 
 
 class TinyTransformer(nn.Module):
