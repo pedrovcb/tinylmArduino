@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tinylm-arduino"
+version = "0.1.0"
+description = "Tiny language models for natural-language command parsing on Arduino Uno R3 and R4"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Pedro Bedor" }]
+keywords = ["tinyml", "arduino", "language-model", "quantization", "robotics"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: C",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["PyYAML>=6.0"]
+
+[project.optional-dependencies]
+# Everything needed to run the benchmark on a real board (no PyTorch).
+bench = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "matplotlib>=3.8",
+  "pyserial>=3.5",
+  "Jinja2>=3.1",
+  "PyYAML>=6.0",
+]
+# Adds PyTorch to retrain the ladder from scratch.
+train = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "matplotlib>=3.8",
+  "pyserial>=3.5",
+  "Jinja2>=3.1",
+  "PyYAML>=6.0",
+  "torch>=2.4",
+]
+# Optional Markdown -> PDF rendering; the report is always emitted as .md.
+report-pdf = ["weasyprint>=62"]
+
+[project.scripts]
+tinylm = "tinylm.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/pedrovcb/tinylmArduino"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "slow: tests that train a model or compile C code",
+  "needs_torch: tests that require the [train] extra",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "W"]
+ignore = ["E501"]
