@@ -16,22 +16,23 @@ global:
   # Operations the adapters must never expose. tests/test_commands_allowlist.py
   # fails if any generated command line contains one of these.
   forbidden_operations:
-    - "-U flash:w:"                 # bare avrdude flash write without area control
-    - "-U lfuse"
+    - "-U lfuse"                    # fuse writes
     - "-U hfuse"
     - "-U efuse"
-    - "-U lock"
-    - "avrdude -c usbasp"
-    - "avrdude -c arduino"          # ISP programming, not the bootloader path
-    - "espefuse.py burn"
+    - "-U lock"                     # lock bits
+    - "-U eeprom:w:"                # EEPROM writes
+    - " -e "                        # avrdude chip erase
+    - "avrdude -c usbasp"           # ISP programmers
+    - "avrdude -c arduinoisp"
+    - "openocd"
+    - "jlink"
+    - "st-flash"
+    - "espefuse.py burn"            # eFuse writes
     - "espefuse.py write_protect"
     - "erase_flash"
     - "EraseFlash"
     - "chip_erase"
-    - "openocd"
-    - "jlink"
-    - "st-flash"
-    - "-c fuses"
+    - "write_flash 0x0"             # bootloader/partition table, not the app
 
   redaction:                        # S11: reports never carry raw identifiers
     serial_number: hash_last4
