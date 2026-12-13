@@ -1,0 +1,209 @@
+# Phrase templates, Brazilian Portuguese. Extension dataset: same task and
+# grammar as the English set (so the same firmware and headers are reused), but
+# its own vocabulary and its own trained models. Numbers stay as digits here;
+# spelled Portuguese numbers are listed as future work in data/README.md.
+language: pt-br
+templates:
+  - id: pt_fwd_train_01
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["va para frente {arg} centimetros", "ande para frente {arg} cm"]
+  - id: pt_fwd_train_02
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["avance {arg} centimetros", "siga em frente {arg} centimetros"]
+  - id: pt_fwd_val_01
+    intent: FWD
+    arg: distance
+    split: val
+    phrases: ["caminhe para frente {arg} centimetros"]
+  - id: pt_fwd_test_01
+    intent: FWD
+    arg: distance
+    split: test
+    phrases: ["siga para frente {arg} cm"]
+
+  - id: pt_back_train_01
+    intent: BACK
+    arg: distance
+    split: train
+    phrases: ["va para tras {arg} centimetros", "ande para tras {arg} cm"]
+  - id: pt_back_train_02
+    intent: BACK
+    arg: distance
+    split: train
+    phrases: ["recue {arg} centimetros", "volte {arg} centimetros"]
+  - id: pt_back_val_01
+    intent: BACK
+    arg: distance
+    split: val
+    phrases: ["retroceda {arg} centimetros"]
+  - id: pt_back_test_01
+    intent: BACK
+    arg: distance
+    split: test
+    phrases: ["retorne {arg} cm"]
+
+  - id: pt_turnl_train_01
+    intent: TURN_L
+    arg: angle
+    split: train
+    phrases: ["vire a esquerda {arg} graus", "gire a esquerda {arg} graus"]
+  - id: pt_turnl_val_01
+    intent: TURN_L
+    arg: angle
+    split: val
+    phrases: ["faca uma curva a esquerda de {arg} graus"]
+  - id: pt_turnl_test_01
+    intent: TURN_L
+    arg: angle
+    split: test
+    phrases: ["gire no sentido anti horario {arg} graus"]
+
+  - id: pt_turnr_train_01
+    intent: TURN_R
+    arg: angle
+    split: train
+    phrases: ["vire a direita {arg} graus", "gire a direita {arg} graus"]
+  - id: pt_turnr_val_01
+    intent: TURN_R
+    arg: angle
+    split: val
+    phrases: ["faca uma curva a direita de {arg} graus"]
+  - id: pt_turnr_test_01
+    intent: TURN_R
+    arg: angle
+    split: test
+    phrases: ["gire no sentido horario {arg} graus"]
+
+  - id: pt_stop_train_01
+    intent: STOP
+    split: train
+    phrases: ["pare", "pare agora", "parar"]
+  - id: pt_stop_val_01
+    intent: STOP
+    split: val
+    phrases: ["pare imediatamente"]
+  - id: pt_stop_test_01
+    intent: STOP
+    split: test
+    phrases: ["pare o robo"]
+
+  - id: pt_speed_train_01
+    intent: SPEED
+    arg: speed
+    split: train
+    phrases: ["ajuste a velocidade para {arg} por cento", "defina a velocidade em {arg}"]
+  - id: pt_speed_val_01
+    intent: SPEED
+    arg: speed
+    split: val
+    phrases: ["coloque a velocidade em {arg} por cento"]
+  - id: pt_speed_test_01
+    intent: SPEED
+    arg: speed
+    split: test
+    phrases: ["mude a velocidade para {arg}"]
+
+  - id: pt_beep_train_01
+    intent: BEEP
+    arg: beeps
+    split: train
+    phrases: ["bipe {arg} vezes", "emita {arg} bipes"]
+  - id: pt_beep_val_01
+    intent: BEEP
+    arg: beeps
+    split: val
+    phrases: ["soe o buzzer {arg} vezes"]
+  - id: pt_beep_test_01
+    intent: BEEP
+    arg: beeps
+    split: test
+    phrases: ["faca {arg} bipes"]
+
+  - id: pt_ledon_train_01
+    intent: LED_ON
+    split: train
+    phrases: ["acenda o led", "ligue o led", "ligue a luz"]
+  - id: pt_ledon_val_01
+    intent: LED_ON
+    split: val
+    phrases: ["acenda a luz do led"]
+  - id: pt_ledon_test_01
+    intent: LED_ON
+    split: test
+    phrases: ["ligue o led embutido"]
+
+  - id: pt_ledoff_train_01
+    intent: LED_OFF
+    split: train
+    phrases: ["apague o led", "desligue o led", "desligue a luz"]
+  - id: pt_ledoff_val_01
+    intent: LED_OFF
+    split: val
+    phrases: ["apague a luz do led"]
+  - id: pt_ledoff_test_01
+    intent: LED_OFF
+    split: test
+    phrases: ["desligue o led embutido"]
+
+  - id: pt_wait_train_01
+    intent: WAIT
+    arg: wait_s
+    split: train
+    phrases: ["espere {arg} segundos", "aguarde {arg} segundos"]
+  - id: pt_wait_val_01
+    intent: WAIT
+    arg: wait_s
+    split: val
+    phrases: ["pause por {arg} segundos"]
+  - id: pt_wait_test_01
+    intent: WAIT
+    arg: wait_s
+    split: test
+    phrases: ["fique parado por {arg} segundos"]
+
+  - id: pt_unk_train_01
+    intent: UNKNOWN
+    split: train
+    phrases: ["dance para mim", "cante uma musica", "abra a janela"]
+  - id: pt_unk_val_01
+    intent: UNKNOWN
+    split: val
+    phrases: ["peca uma pizza", "ligue a televisao"]
+  - id: pt_unk_test_01
+    intent: UNKNOWN
+    split: test
+    phrases: ["faca um backflip", "conte uma piada"]
+
+  # OOD: unseen wording for the Portuguese extension set.
+  - id: pt_ood_fwd_01
+    intent: FWD
+    arg: distance
+    split: ood
+    phrases: ["rasteje para frente {arg} centimetros"]
+  - id: pt_ood_turnr_01
+    intent: TURN_R
+    arg: angle
+    split: ood
+    phrases: ["gire para a direita {arg} graus"]
+  - id: pt_ood_stop_01
+    intent: STOP
+    split: ood
+    phrases: ["desligue os motores"]
+  - id: pt_ood_speed_01
+    intent: SPEED
+    arg: speed
+    split: ood
+    phrases: ["va a {arg} por cento da velocidade"]
+  - id: pt_ood_wait_01
+    intent: WAIT
+    arg: wait_s
+    split: ood
+    phrases: ["permaneca parado {arg} segundos"]
+  - id: pt_ood_unk_01
+    intent: UNKNOWN
+    split: ood
+    phrases: ["faca uma danca", "toque uma musica"]

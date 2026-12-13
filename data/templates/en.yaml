@@ -1,0 +1,434 @@
+# Phrase templates, English. Every template declares one intent, the argument
+# grid it fills (if any) and the split it belongs to. Splits are assigned by
+# template, never by sentence: a template used for training never shows up in
+# val/test, so the reported accuracy measures generalization to new wording.
+#
+# `{arg}` is replaced by every value of the template's grid. `values:` overrides
+# the grid (used for out-of-grid numbers that must map to UNKNOWN).
+# `fixed_phrases:` carries expressions that do not use the placeholder, e.g.
+# "beep twice" -> BEEP 2.
+language: en
+templates:
+  # ---------------------------------------------------------------- FWD
+  - id: fwd_train_01
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["go forward {arg} centimeters", "move forward {arg} cm", "advance {arg} centimeters"]
+  - id: fwd_train_02
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["walk {arg} centimeters forward", "drive forward for {arg} centimeters"]
+  - id: fwd_train_03
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["go ahead {arg} centimeters", "head forward {arg} cm"]
+  - id: fwd_train_04
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["move {arg} centimeters ahead", "proceed forward {arg} centimeters"]
+  - id: fwd_train_05
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["roll forward {arg} centimeters", "go forward for {arg} cm"]
+  - id: fwd_val_01
+    intent: FWD
+    arg: distance
+    split: val
+    phrases: ["travel forward {arg} centimeters", "push forward {arg} cm"]
+  - id: fwd_test_01
+    intent: FWD
+    arg: distance
+    split: test
+    phrases: ["go straight {arg} centimeters", "forward {arg} centimeters"]
+
+  # --------------------------------------------------------------- BACK
+  - id: back_train_01
+    intent: BACK
+    arg: distance
+    split: train
+    phrases: ["go back {arg} centimeters", "move backward {arg} cm"]
+  - id: back_train_02
+    intent: BACK
+    arg: distance
+    split: train
+    phrases: ["walk backwards {arg} centimeters", "reverse {arg} centimeters"]
+  - id: back_train_03
+    intent: BACK
+    arg: distance
+    split: train
+    phrases: ["retreat {arg} centimeters", "move back {arg} cm"]
+  - id: back_train_04
+    intent: BACK
+    arg: distance
+    split: train
+    phrases: ["drive backward for {arg} centimeters", "step backwards {arg} centimeters"]
+  - id: back_val_01
+    intent: BACK
+    arg: distance
+    split: val
+    phrases: ["travel backward {arg} centimeters", "pull back {arg} cm"]
+  - id: back_test_01
+    intent: BACK
+    arg: distance
+    split: test
+    phrases: ["reverse for {arg} centimeters", "go backwards {arg} cm"]
+
+  # ------------------------------------------------------------- TURN_L
+  - id: turnl_train_01
+    intent: TURN_L
+    arg: angle
+    split: train
+    phrases: ["turn left {arg} degrees", "rotate left {arg} degrees"]
+  - id: turnl_train_02
+    intent: TURN_L
+    arg: angle
+    split: train
+    phrases: ["turn to the left {arg} degrees", "spin left {arg} degrees"]
+  - id: turnl_train_03
+    intent: TURN_L
+    arg: angle
+    split: train
+    phrases: ["rotate counterclockwise {arg} degrees", "pivot left {arg} degrees"]
+  - id: turnl_train_04
+    intent: TURN_L
+    arg: angle
+    split: train
+    phrases: ["turn left by {arg} degrees", "make a left turn of {arg} degrees"]
+  - id: turnl_val_01
+    intent: TURN_L
+    arg: angle
+    split: val
+    phrases: ["steer left {arg} degrees", "left turn {arg} degrees"]
+  - id: turnl_test_01
+    intent: TURN_L
+    arg: angle
+    split: test
+    phrases: ["turn counterclockwise {arg} degrees", "rotate to the left {arg} degrees"]
+
+  # ------------------------------------------------------------- TURN_R
+  - id: turnr_train_01
+    intent: TURN_R
+    arg: angle
+    split: train
+    phrases: ["turn right {arg} degrees", "rotate right {arg} degrees"]
+  - id: turnr_train_02
+    intent: TURN_R
+    arg: angle
+    split: train
+    phrases: ["turn to the right {arg} degrees", "spin right {arg} degrees"]
+  - id: turnr_train_03
+    intent: TURN_R
+    arg: angle
+    split: train
+    phrases: ["rotate clockwise {arg} degrees", "pivot right {arg} degrees"]
+  - id: turnr_train_04
+    intent: TURN_R
+    arg: angle
+    split: train
+    phrases: ["turn right by {arg} degrees", "make a right turn of {arg} degrees"]
+  - id: turnr_val_01
+    intent: TURN_R
+    arg: angle
+    split: val
+    phrases: ["steer right {arg} degrees", "right turn {arg} degrees"]
+  - id: turnr_test_01
+    intent: TURN_R
+    arg: angle
+    split: test
+    phrases: ["turn clockwise {arg} degrees", "rotate to the right {arg} degrees"]
+
+  # --------------------------------------------------------------- STOP
+  - id: stop_train_01
+    intent: STOP
+    split: train
+    phrases: ["stop", "stop now", "halt", "freeze"]
+  - id: stop_train_02
+    intent: STOP
+    split: train
+    phrases: ["stop moving", "cease movement", "stop the robot"]
+  - id: stop_train_03
+    intent: STOP
+    split: train
+    phrases: ["halt the robot", "freeze the robot"]
+  - id: stop_val_01
+    intent: STOP
+    split: val
+    phrases: ["halt immediately", "stop right now"]
+  - id: stop_test_01
+    intent: STOP
+    split: test
+    phrases: ["freeze now", "halt at once"]
+
+  # -------------------------------------------------------------- SPEED
+  - id: speed_train_01
+    intent: SPEED
+    arg: speed
+    split: train
+    phrases: ["set speed to {arg} percent", "set the speed to {arg}"]
+  - id: speed_train_02
+    intent: SPEED
+    arg: speed
+    split: train
+    phrases: ["go at {arg} percent speed", "run at speed {arg}"]
+  - id: speed_train_03
+    intent: SPEED
+    arg: speed
+    split: train
+    phrases: ["change speed to {arg} percent", "set motor speed to {arg}"]
+  - id: speed_train_04
+    intent: SPEED
+    arg: speed
+    split: train
+    phrases: ["use {arg} percent speed", "drive at {arg} percent"]
+    fixed_phrases:
+      - {text: "set speed to half", value: 50}
+      - {text: "full speed", value: 100}
+      - {text: "quarter speed", value: 25}
+  - id: speed_val_01
+    intent: SPEED
+    arg: speed
+    split: val
+    phrases: ["make the speed {arg} percent", "speed {arg} percent"]
+  - id: speed_test_01
+    intent: SPEED
+    arg: speed
+    split: test
+    phrases: ["set the robot speed to {arg} percent", "adjust speed to {arg}"]
+
+  # --------------------------------------------------------------- BEEP
+  - id: beep_train_01
+    intent: BEEP
+    arg: beeps
+    split: train
+    phrases: ["beep {arg} times", "sound the buzzer {arg} times"]
+  - id: beep_train_02
+    intent: BEEP
+    arg: beeps
+    split: train
+    phrases: ["make {arg} beeps", "give {arg} beeps"]
+  - id: beep_train_03
+    intent: BEEP
+    arg: beeps
+    split: train
+    phrases: ["play a beep {arg} times", "beep the buzzer {arg} times"]
+    fixed_phrases:
+      - {text: "beep once", value: 1}
+      - {text: "beep twice", value: 2}
+      - {text: "beep three times", value: 3}
+  - id: beep_val_01
+    intent: BEEP
+    arg: beeps
+    split: val
+    phrases: ["beep {arg} times please", "emit {arg} beeps"]
+  - id: beep_test_01
+    intent: BEEP
+    arg: beeps
+    split: test
+    phrases: ["buzz {arg} times", "sound {arg} beeps"]
+
+  # ------------------------------------------------------------- LED_ON
+  - id: ledon_train_01
+    intent: LED_ON
+    split: train
+    phrases: ["turn on the led", "led on", "switch on the led"]
+  - id: ledon_train_02
+    intent: LED_ON
+    split: train
+    phrases: ["turn the led on", "light the led"]
+  - id: ledon_train_03
+    intent: LED_ON
+    split: train
+    phrases: ["switch the light on", "turn on the light"]
+  - id: ledon_val_01
+    intent: LED_ON
+    split: val
+    phrases: ["led light on", "put the led on"]
+  - id: ledon_test_01
+    intent: LED_ON
+    split: test
+    phrases: ["light up the led", "switch the led on"]
+
+  # ------------------------------------------------------------ LED_OFF
+  - id: ledoff_train_01
+    intent: LED_OFF
+    split: train
+    phrases: ["turn off the led", "led off", "switch off the led"]
+  - id: ledoff_train_02
+    intent: LED_OFF
+    split: train
+    phrases: ["turn the led off", "kill the led"]
+  - id: ledoff_train_03
+    intent: LED_OFF
+    split: train
+    phrases: ["switch the light off", "turn off the light"]
+  - id: ledoff_val_01
+    intent: LED_OFF
+    split: val
+    phrases: ["led light off", "put the led off"]
+  - id: ledoff_test_01
+    intent: LED_OFF
+    split: test
+    phrases: ["shut the led", "shut off the led"]
+
+  # --------------------------------------------------------------- WAIT
+  - id: wait_train_01
+    intent: WAIT
+    arg: wait_s
+    split: train
+    phrases: ["wait {arg} seconds", "wait for {arg} seconds"]
+  - id: wait_train_02
+    intent: WAIT
+    arg: wait_s
+    split: train
+    phrases: ["pause for {arg} seconds", "hold for {arg} seconds"]
+  - id: wait_train_03
+    intent: WAIT
+    arg: wait_s
+    split: train
+    phrases: ["wait {arg} s", "stop and wait {arg} seconds"]
+  - id: wait_val_01
+    intent: WAIT
+    arg: wait_s
+    split: val
+    phrases: ["delay {arg} seconds", "rest for {arg} seconds"]
+  - id: wait_test_01
+    intent: WAIT
+    arg: wait_s
+    split: test
+    phrases: ["stand by for {arg} seconds", "wait another {arg} seconds"]
+
+  # ------------------------------------------------------------ UNKNOWN
+  - id: unk_train_01
+    intent: UNKNOWN
+    split: train
+    phrases: ["dance for me", "sing a song", "tell me a joke"]
+  - id: unk_train_02
+    intent: UNKNOWN
+    split: train
+    phrases: ["open the window", "play some music", "turn on the tv"]
+  - id: unk_train_03
+    intent: UNKNOWN
+    split: train
+    phrases: ["take a photo", "what is the weather", "order a pizza"]
+  - id: unk_train_04
+    intent: UNKNOWN
+    arg: distance
+    values: [47, 63]
+    split: train
+    phrases: ["go forward {arg} centimeters", "move forward {arg} cm"]
+  - id: unk_train_05
+    intent: UNKNOWN
+    arg: angle
+    values: [100, 33]
+    split: train
+    phrases: ["turn left {arg} degrees", "turn right {arg} degrees"]
+  - id: unk_train_06
+    intent: UNKNOWN
+    arg: wait_s
+    values: [7, 30]
+    split: train
+    phrases: ["wait {arg} seconds", "wait for {arg} seconds"]
+  - id: unk_val_01
+    intent: UNKNOWN
+    split: val
+    phrases: ["buy me a coffee", "clean the room"]
+  - id: unk_test_01
+    intent: UNKNOWN
+    split: test
+    phrases: ["water the plants", "walk the dog"]
+
+  - id: fwd_train_06
+    intent: FWD
+    arg: distance
+    split: train
+    phrases: ["move ahead {arg} centimeters", "go forward by {arg} cm"]
+  - id: back_train_05
+    intent: BACK
+    arg: distance
+    split: train
+    phrases: ["roll backward {arg} centimeters", "back off {arg} cm"]
+  - id: stop_train_04
+    intent: STOP
+    split: train
+    phrases: ["halt now", "stop everything", "abort movement"]
+  - id: speed_train_05
+    intent: SPEED
+    arg: speed
+    split: train
+    phrases: ["set the motors to {arg} percent", "motor speed {arg}"]
+  - id: wait_train_04
+    intent: WAIT
+    arg: wait_s
+    split: train
+    phrases: ["wait {arg} seconds more", "pause {arg} s"]
+  - id: beep_train_04
+    intent: BEEP
+    arg: beeps
+    split: train
+    phrases: ["beep {arg} times in a row", "give a beep {arg} times"]
+
+  # ----------------------------------------------------------------- OOD
+  # Never used for training: unseen wording for every intent plus unseen
+  # out-of-scope commands and unseen out-of-grid arguments.
+  - id: ood_fwd_01
+    intent: FWD
+    arg: distance
+    split: ood
+    phrases: ["scoot ahead {arg} centimeters", "creep forward {arg} cm"]
+  - id: ood_back_01
+    intent: BACK
+    arg: distance
+    split: ood
+    phrases: ["edge backward {arg} centimeters", "draw back {arg} cm"]
+  - id: ood_turnl_01
+    intent: TURN_L
+    arg: angle
+    split: ood
+    phrases: ["swing to the left {arg} degrees", "swivel left {arg} degrees"]
+  - id: ood_turnr_01
+    intent: TURN_R
+    arg: angle
+    split: ood
+    phrases: ["swing to the right {arg} degrees", "swivel right {arg} degrees"]
+  - id: ood_stop_01
+    intent: STOP
+    split: ood
+    phrases: ["cut the engines", "kill the motors"]
+  - id: ood_speed_01
+    intent: SPEED
+    arg: speed
+    split: ood
+    phrases: ["set velocity to {arg} percent", "cruise at {arg} percent"]
+  - id: ood_beep_01
+    intent: BEEP
+    arg: beeps
+    split: ood
+    phrases: ["chirp {arg} times", "ring the buzzer {arg} times"]
+  - id: ood_ledon_01
+    intent: LED_ON
+    split: ood
+    phrases: ["illuminate the on board led", "wake the led"]
+  - id: ood_ledoff_01
+    intent: LED_OFF
+    split: ood
+    phrases: ["extinguish the led", "put the light out"]
+  - id: ood_wait_01
+    intent: WAIT
+    arg: wait_s
+    split: ood
+    phrases: ["loiter for {arg} seconds", "linger {arg} seconds"]
+  - id: ood_unk_01
+    intent: UNKNOWN
+    split: ood
+    phrases: ["do a backflip", "call my mother", "book a flight"]
+  - id: ood_unk_02
+    intent: UNKNOWN
+    arg: distance
+    values: [23, 88]
+    split: ood
+    phrases: ["go forward {arg} centimeters", "move forward {arg} cm"]
