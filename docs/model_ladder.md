@@ -47,6 +47,10 @@ the PC (golden host test).
    `docs/task_and_grammar.md` §2).
 7. **Weights in flash always.** `PROGMEM` + `pgm_read_*` on AVR, `const` on ARM.
    Nothing is copied to SRAM except the activation buffers.
+8. **Vocabulary is part of the budget.** The English corpus needs 216 tokens
+   (see `docs/task_and_grammar.md` §4): 3.5 KB of int8 embeddings at `d=16` in
+   flash and 216 B of logits in SRAM. B1/M-R3 pay that cost on the R3; the
+   reported budgets include it.
 
 ## Memory model
 

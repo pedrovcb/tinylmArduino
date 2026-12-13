@@ -9,6 +9,7 @@ languages: [en, pt-br]
 limits:
   max_input_tokens: 12   # R3 context budget
   max_output_tokens: 3   # intent + argument + <eos>
+  max_vocab_tokens: 224  # hard ceiling; the EN corpus lands on 211 (see docs)
 
 specials:
   pad: <pad>

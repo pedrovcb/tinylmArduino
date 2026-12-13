@@ -76,9 +76,14 @@ side:
 4. digits keep their digits; everything else is split on non-alphanumerics;
 5. `<unk>` is emitted for words outside the vocabulary.
 
-Numbers are normalized so the vocabulary stays small: with only digits, the
-input vocabulary fits in **≤ 128 tokens** including the 42 output tokens, which
-is the R3 target from `docs/hardware_notes.md`.
+Numbers are normalized so the vocabulary stays small. With only digits the
+English vocabulary lands at **216 tokens** (4 specials + 42 output tokens +
+170 input words and numbers), which costs 3.5 KB of int8 embedding table at
+`d_model=16` and 216 B of logits in SRAM. The original target was 128 tokens
+(`docs/architecture.md` §5.1); the measured corpus needs 216, and the cost is
+accounted for in the R3 budget instead of shrinking the task vocabulary. The
+ceiling in `config/task.yaml` (`max_vocab_tokens: 224`) fails the build if the
+corpus grows past what the R3 budget can absorb.
 
 ## 5. Dataset
 
