@@ -36,7 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     from tinylm.config import load_task
     from tinylm.data.tokenizer import Vocab
     from tinylm.infer_int.engine import IntEngine, evaluate
-    from tinylm.models.base import Grammar
+    from tinylm.grammar import Grammar
     from tinylm.models.spec import load_model_spec
     from tinylm.quant.quantize import calibrate, quantize_model
     from tinylm.train.loop import build_model, load_dataset

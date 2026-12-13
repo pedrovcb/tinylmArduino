@@ -10,47 +10,9 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from ..config import Task
-from ..data.tokenizer import Vocab
+from ..grammar import Grammar
 
-
-class Grammar:
-    """Valid next tokens at each decoding step (docs/task_and_grammar.md §2)."""
-
-    def __init__(self, task: Task, vocab: Vocab) -> None:
-        self.task = task
-        self.vocab = vocab
-        self.eos = vocab.id(task.specials["eos"])
-        self.intent_ids = [vocab.id(t) for t in task.intent_tokens]
-        self.arg_ids: dict[str, list[int]] = {}
-        for name, intent in task.intents.items():
-            if intent.arg is None:
-                self.arg_ids[name] = []
-            else:
-                grid = task.arg(intent.arg)
-                self.arg_ids[name] = [vocab.id(grid.token(v)) for v in grid.values]
-
-    def mask(self, step: int, intent_token: str | None = None) -> list[int]:
-        """Allowed token ids at position `step` (0-based) for a prefix."""
-        if step == 0:
-            return list(self.intent_ids)
-        if step == 1:
-            if intent_token is None:
-                raise ValueError("step 1 needs the intent already chosen")
-            args = self.arg_ids[intent_token]
-            return args if args else [self.eos]
-        if step == 2:
-            args = self.arg_ids.get(intent_token or "", [])
-            return [self.eos] if args else []
-        return []
-
-    def apply(self, logits: torch.Tensor, allowed: list[int]) -> torch.Tensor:
-        """Set every non-allowed logit to -inf (works on a 1-D tensor)."""
-        masked = torch.full_like(logits, float("-inf"))
-        if allowed:
-            idx = torch.tensor(allowed, dtype=torch.long)
-            masked[idx] = logits[idx]
-        return masked
+__all__ = ["Grammar", "greedy_decode_ar", "decode_heads"]
 
 
 @torch.no_grad()
