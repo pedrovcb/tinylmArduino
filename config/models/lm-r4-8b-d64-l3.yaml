@@ -1,0 +1,18 @@
+# M-R4b: the largest model that still fits the R4 flash budget.
+id: lm-r4-8b-d64-l3
+kind: transformer
+board: uno_r4_minima
+bits: 8
+quant: ptq
+d_model: 64
+n_layers: 3
+n_heads: 4
+d_ff: 256
+ctx: 12
+seed: 1204
+lr: 0.0015
+epochs: 250
+batch_size: 32
+weight_decay: 0.05
+dropout: 0.2
+early_stop_patience: 60

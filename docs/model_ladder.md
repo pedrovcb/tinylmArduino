@@ -3,14 +3,19 @@
 All models share one interface: a list of input token ids (`<= 12`) comes in, up
 to three command tokens come out. What changes is the body and the budget.
 
-| ID | Type | Board | Structure | Params (int8) | Weights in flash |
+| ID | Type | Board | Structure | Params | Weights in flash (int8) |
 |---|---|---|---|---|---|
 | B0 | keyword rules | R3, R4 | no model, hand-written matcher in C | 0 | 0 |
-| B1 | classifier | R3, R4 | bag-of-words MLP, 3 output heads | ~10 K | ~10 KB |
-| M-R3 | autoregressive LM | R3 | 1 layer, d=16, 2 heads, ffn=64, ctx=12 | ~8 K | ~8 KB |
-| GRU-32 | recurrent encoder | R3, R4 | 1 GRU layer, d=32, 3 output heads | ~15 K | ~15 KB |
-| M-R4a | autoregressive LM | R4 | 2 layers, d=48, 4 heads, ffn=192, ctx=12 | ~68 K | ~68 KB |
-| M-R4b | autoregressive LM | R4 | 3 layers, d=64, 4 heads, ffn=256, ctx=12 | ~165 K | ~165 KB |
+| B1 | classifier | R3, R4 | bag-of-words MLP, 3 output heads, d=16 | 14.7 K | ~15 KB |
+| M-R3 | causal LM | R3 | 1 layer, d=16, 2 heads, ffn=64, ctx=12 | 10.5 K | ~10.5 KB |
+| M-R4a | causal LM | R4 | 2 layers, d=48, 4 heads, ffn=192, ctx=12 | 77.4 K | ~77 KB |
+| M-R4a-4b | causal LM | R4 | same as M-R4a, 4-bit weights (ablation) | 77.4 K | ~39 KB |
+| M-R4b | causal LM | R4 | 3 layers, d=64, 4 heads, ffn=256, ctx=12 | 177.2 K | ~177 KB |
+
+The optional GRU from the paper plan is **not** in this release: making a gated
+recurrent cell bit-exact with the integer LUT kernel was judged higher risk than
+it is worth for an ablation, and it is listed as future work. The ladder above is
+what the repository actually trains, exports and measures.
 
 Names follow `docs/architecture.md` §10: `<type>-<board>-<bits>b-d<d_model>-l<layers>`,
 e.g. `lm-r3-8b-d16-l1`.
@@ -68,10 +73,12 @@ For the transformer:
 | activations (`ctx * d`, int8) | 192 B |
 | Q/K/V tiles (`3 * ctx * d`) | 576 B |
 | attention scores (`ctx * ctx`, int16) | 288 B |
-| KV cache (same as Q/K tiles) | 384 B |
-| logits (vocab, int8) | 128 B |
+| logits (vocab, int8) | 216 B |
 | protocol buffers | 160 B |
-| **total** | **~1.7 KB** |
+| **total** | **~1.4 KB** |
+
+There is no KV cache: the command is short, so the firmware simply re-runs the
+prefix forward pass for each of the three output steps.
 
 The R3 profile allows 1024 B of model budget, so M-R3 is expected to **not fit**
 as specified and the first honest result of the paper is the measured limit
@@ -82,7 +89,8 @@ in from the compiler output once the board is available.
 
 ## Training
 
-- PTQ by default (`scripts/quantize.py`), optional `--qat` fake-quant fine-tuning.
+- PTQ by default (`scripts/quantize.py`); QAT is listed as an ablation, not
+  implemented in this release.
 - Adam, fixed seeds, early stopping on the validation split, exact-match metric.
 - CPU only: the whole ladder trains in minutes.
 - The float model and the quantized model are both evaluated; the paper reports

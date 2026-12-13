@@ -1,0 +1,16 @@
+# B1: bag-of-words classifier, the "AI but not generative" baseline.
+id: mlp-r3-8b-d16
+kind: mlp
+board: uno_r3
+bits: 8
+quant: ptq
+d_model: 16
+n_layers: 1
+ctx: 12
+seed: 1201
+lr: 0.003
+epochs: 120
+batch_size: 32
+weight_decay: 0.01
+dropout: 0.05
+early_stop_patience: 40

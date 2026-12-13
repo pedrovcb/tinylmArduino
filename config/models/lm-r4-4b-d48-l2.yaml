@@ -1,0 +1,18 @@
+# Ablation: same M-R4a body with 4-bit weights (two values per byte).
+id: lm-r4-4b-d48-l2
+kind: transformer
+board: uno_r4_minima
+bits: 4
+quant: ptq
+d_model: 48
+n_layers: 2
+n_heads: 4
+d_ff: 192
+ctx: 12
+seed: 1205
+lr: 0.0015
+epochs: 250
+batch_size: 32
+weight_decay: 0.05
+dropout: 0.2
+early_stop_patience: 60
