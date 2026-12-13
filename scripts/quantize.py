@@ -33,7 +33,10 @@ def main(argv: list[str] | None = None) -> int:
         print("PyTorch is missing: install the [train] extra first.", file=sys.stderr)
         return 2
 
+    from tinylm.config import load_task
     from tinylm.data.tokenizer import Vocab
+    from tinylm.infer_int.engine import IntEngine, evaluate
+    from tinylm.models.base import Grammar
     from tinylm.models.spec import load_model_spec
     from tinylm.quant.quantize import calibrate, quantize_model
     from tinylm.train.loop import build_model, load_dataset
@@ -48,6 +51,8 @@ def main(argv: list[str] | None = None) -> int:
     model = build_model(spec, vocab.size)
     model.load_state_dict(torch.load(run_dir / "model.pt", map_location="cpu"))
     model.eval()
+    if hasattr(model, "fold_constants"):
+        model.fold_constants()  # burn the fixed gains into the weights first
 
     batches = []
     for start in range(0, len(data["train"]), args.batch_size):
@@ -61,6 +66,15 @@ def main(argv: list[str] | None = None) -> int:
     out = run_dir / "model_q.npz"
     quantized.save(out)
 
+    # Quantized accuracy is measured with the integer reference, not the float
+    # model: these are the numbers the device is expected to reproduce.
+    task = load_task()
+    engine = IntEngine(quantized)
+    grammar = Grammar(task, vocab)
+    quantized_metrics = {
+        split: evaluate(engine, data[split], grammar) for split in ("val", "test", "ood")
+    }
+
     report = {
         "model": spec.id,
         "bits": spec.bits,
@@ -69,6 +83,8 @@ def main(argv: list[str] | None = None) -> int:
         "weight_bytes": quantized.weight_bytes(),
         "tensors": len(quantized.weights),
         "multipliers": {k: list(v) for k, v in quantized.requant.items()},
+        "quantized": quantized_metrics,
+        "splits": quantized_metrics,
     }
     (run_dir / "quant.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if not args.quiet:
@@ -77,6 +93,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"s_act        : {quantized.s_act:.6f}")
         print(f"weights      : {quantized.weight_bytes()} bytes")
         print(f"tensors      : {len(quantized.weights)}")
+        for split, result in quantized_metrics.items():
+            print(
+                f"{split:<13}: exact {result['exact_match']:.3f}  "
+                f"intent {result['intent_accuracy']:.3f}"
+            )
         print(f"written      : {out}")
     return 0
 
