@@ -1,0 +1,64 @@
+# ESP32 DevKit (optional profile, higher risk).
+# The Arduino-ESP32 upload path writes bootloader, partition table and app, so a
+# full chip backup is mandatory and the preflight aborts on secure boot or flash
+# encryption. Results are reported as a separate comparison, never as an Uno row.
+id: esp32_devkit
+name: ESP32 DevKit (ESP32-D0WDQ6)
+family: esp32
+fqbn: esp32:esp32:esp32
+mcu: ESP32-D0WDQ6
+architecture: xtensa
+clock_hz: 240000000
+
+flash:
+  total: 4194304
+  bootloader: 32768
+  app_max: 1310720         # default "Default 4MB with spiffs" partition layout
+  app_max_estimated: true
+
+sram:
+  total: 327680
+  model_budget: 65536
+
+eeprom:
+  total: 0
+nvs:
+  writable: false          # safety rule S2 / S-ESP
+
+fpu: true
+operating_voltage: "3.3 V, USB power only during tests"
+
+usb:
+  vid: 0x10C4
+  pid: 0xEA60              # CP210x bridge; CH340 boards differ [VERIFICAR]
+  converter: CP2102 / CH340 (board dependent)
+
+chip:
+  signature: null
+  bootloader: ESP-IDF second stage (never rewritten)
+  security: [secure_boot, flash_encryption]   # read-only eFuse summary in preflight
+
+upload:
+  method: esptool
+  tool: esptool
+  requires_full_backup: true
+
+memory_probe: heap_free
+
+budget:
+  max_uploads_per_run: {smoke: 2, standard: 10, full: 30}
+  flash_endurance_cycles: null
+
+source:
+  - url: https://docs.espressif.com/projects/esp-idf/en/latest/esp32/
+    retrieved: 2026-12-14
+    fields: [mcu, clock_hz, sram.total, fpu]
+  - url: https://docs.espressif.com/projects/arduino-esp32/en/latest/
+    retrieved: 2026-12-14
+    fields: [fqbn, flash.total]
+
+notes: >
+  Higher risk than the Unos: the standard upload is not application-only.
+  A complete read_flash backup is required, secure boot or flash encryption
+  aborts the run (the backup would not be restorable), and NVS/otadata are
+  never written. Enabled only when --board esp32_devkit is passed explicitly.

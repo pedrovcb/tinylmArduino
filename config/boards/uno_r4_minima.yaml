@@ -1,0 +1,57 @@
+# Arduino Uno R4 Minima (Renesas RA4M1, Cortex-M4F).
+id: uno_r4_minima
+name: Arduino Uno R4 Minima
+family: renesas
+fqbn: arduino:renesas_uno:minima
+mcu: Renesas RA4M1
+architecture: arm
+clock_hz: 48000000
+
+flash:
+  total: 262144
+  bootloader: 16384        # bootloader/DFU region is never written [VERIFICAR size]
+  app_max: 245760
+  app_max_estimated: true
+
+sram:
+  total: 32768
+  model_budget: 16384
+
+data_flash:
+  total: 8192
+  writable: false          # safety rule S2
+
+eeprom:
+  total: 0                 # RA4M1 uses data flash instead of EEPROM
+
+fpu: true                   # single precision only; integer path is still the default
+operating_voltage: "5 V, USB power only during tests"
+
+usb:
+  vid: 0x2341
+  pid: null                # confirmed on the physical board; detect by VID + board name
+  converter: RA4M1 native USB (USB CDC)
+
+chip:
+  signature: null          # read through the bootloader during `tinylm detect` [VERIFICAR]
+  bootloader: DFU (double-tap reset recovery)
+
+upload:
+  method: bootloader_dfu
+  tool: arduino-cli
+
+memory_probe: stack_painting
+
+budget:
+  max_uploads_per_run: {smoke: 4, standard: 20, full: 60}
+  flash_endurance_cycles: null   # [VERIFICAR] RA4M1 datasheet, calibrates the counter
+
+source:
+  - url: https://docs.arduino.cc/hardware/uno-r4-minima/
+    retrieved: 2026-12-14
+    fields: [mcu, clock_hz, flash.total, sram.total, data_flash.total, fpu, usb]
+
+notes: >
+  The R4 WiFi carries an ESP32-S3 module; that co-processor is out of scope and
+  is never touched (the profile is a different file). Recovery after a failed
+  upload is a double-tap on the reset button, which keeps the bootloader intact.

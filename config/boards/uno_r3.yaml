@@ -1,0 +1,61 @@
+# Arduino Uno R3 (ATmega328P).
+# Flash/SRAM totals come from the datasheet; the usable application window is an
+# estimate from the compiler report and is verified on hardware (see
+# docs/hardware_notes.md, item [VERIFICAR]).
+id: uno_r3
+name: Arduino Uno R3
+family: avr
+fqbn: arduino:avr:uno
+mcu: ATmega328P
+architecture: avr
+clock_hz: 16000000
+
+flash:
+  total: 32768
+  bootloader: 512
+  app_max: 28672          # conservative: 32 KB - bootloader - 3 KB margin
+  app_max_estimated: true
+
+sram:
+  total: 2048
+  model_budget: 1024      # stack + Serial + globals reserve the other ~1 KB
+  serial_rx_buffer: 64
+
+eeprom:
+  total: 1024
+  writable: false         # never touched by the test firmware (safety rule S2)
+
+fpu: false
+operating_voltage: "5 V, USB power only during tests"
+
+usb:
+  vid: 0x2341
+  pid: 0x0043
+  converter: ATmega16U2
+
+chip:
+  signature: "1E950F"
+  bootloader: optiboot
+
+upload:
+  method: bootloader_dtr    # standard bootloader path only; no ISP programming
+  tool: arduino-cli
+
+memory_probe: stack_painting
+
+budget:
+  max_uploads_per_run: {smoke: 4, standard: 20, full: 60}
+  flash_endurance_cycles: 10000   # ATmega328P datasheet, kept for the upload counter
+
+source:
+  - url: https://docs.arduino.cc/hardware/uno-rev3/
+    retrieved: 2026-12-14
+    fields: [mcu, clock_hz, flash.total, sram.total, eeprom.total, usb]
+  - url: https://ww1.microchip.com/downloads/en/DeviceDoc/ATmega328_P%20AVR%20MCU%20with%20picoPower%20Technology%20Data%20Sheet%2040001984C.pdf
+    retrieved: 2026-12-14
+    fields: [chip.signature, budget.flash_endurance_cycles]
+
+notes: >
+  No FPU and no fast 16x16 multiplier: the whole inference path is integer.
+  Weights always live in PROGMEM. The 1024 B model budget is a target, not a
+  measurement: real numbers come from the compiler report and stack painting.

@@ -1,0 +1,101 @@
+# Safety rules for borrowed boards. The code reads this file; the tests assert
+# that no generated command and no firmware source violates it.
+# See docs/safety.md (rules S1-S12 of docs/architecture.md §14.2).
+version: 1
+
+global:
+  application_area_only: true
+  usb_power_only: true
+  one_board_at_a_time: true
+  backup_before_first_write: true
+  restore_after_run: true          # also on error, Ctrl-C and SIGTERM
+  identity_match_required: true
+  audit_log: audit.jsonl
+  lockfile: RUN_IN_PROGRESS
+
+  # Operations the adapters must never expose. tests/test_commands_allowlist.py
+  # fails if any generated command line contains one of these.
+  forbidden_operations:
+    - "-U flash:w:"                 # bare avrdude flash write without area control
+    - "-U lfuse"
+    - "-U hfuse"
+    - "-U efuse"
+    - "-U lock"
+    - "avrdude -c usbasp"
+    - "avrdude -c arduino"          # ISP programming, not the bootloader path
+    - "espefuse.py burn"
+    - "espefuse.py write_protect"
+    - "erase_flash"
+    - "EraseFlash"
+    - "chip_erase"
+    - "openocd"
+    - "jlink"
+    - "st-flash"
+    - "-c fuses"
+
+  redaction:                        # S11: reports never carry raw identifiers
+    serial_number: hash_last4
+    mac: hash_last4
+    hash_prefix_chars: 8
+
+  upload_limits:                    # S6, overridable with --allow-more-uploads
+    smoke: 4
+    standard: 20
+    full: 60
+
+families:
+  avr:
+    allowed_pins: [LED_BUILTIN]
+    serial: hardware_uart
+    backup: avrdude_flash_read
+    restore: avrdude_flash_write
+    requires_backup_coverage: full_application_area
+    recovery: "reset via DTR; the bootloader is never modified, so the board stays flashable"
+  renesas:
+    allowed_pins: [LED_BUILTIN]
+    serial: native_usb_cdc
+    backup: bootloader_read          # [VERIFICAR] read support on RA4M1 DFU
+    restore: bootloader_write
+    requires_backup_coverage: full_application_area
+    recovery: "double-tap the reset button to enter DFU"
+  esp32:
+    allowed_pins: [LED_BUILTIN]
+    serial: usb_uart
+    backup: esptool_read_flash_full
+    restore: esptool_write_flash_full
+    requires_backup_coverage: full_chip
+    abort_if: [secure_boot_enabled, flash_encryption_enabled]
+    forbidden_partitions: [nvs, otadata, bootloader]
+    recovery: "hold BOOT while resetting"
+
+firmware_lint:
+  # S2/S5: APIs the test firmware may never reference.
+  forbidden_patterns:
+    - "\\bEEPROM\\."
+    - "\\beeprom_(read|write|update)\\b"
+    - "\\bFlashStorage\\b"
+    - "\\bPreferences\\b"
+    - "\\bnvs_(open|set|get|commit|erase)\\w*"
+    - "\\besp_flash_write\\b"
+    - "\\besp_partition_erase_range\\b"
+    - "\\b(WDTCSR|wdt_enable|wdt_disable|Watchdog)\\b"
+    - "\\b(CLKPR|clock_prescale_set|SystemClock_Config)\\b"
+    - "\\b(sleep_(cpu|mode)|set_sleep_mode)\\b"
+    - "\\b(boot_lock|boot_spm|SPMCSR)\\b"
+  # S3: only LED_BUILTIN may be driven; any other pin API call fails the lint.
+  pin_api_patterns:
+    - "\\bpinMode\\s*\\("
+    - "\\bdigitalWrite\\s*\\("
+    - "\\banalogWrite\\s*\\("
+    - "\\btone\\s*\\("
+  pin_api_allowlist_token: "LED_BUILTIN"
+  scanned_globs: ["firmware/common/*.c", "firmware/common/*.h", "firmware/sketch_*/*.ino", "firmware/sketch_*/*.h", "firmware/sketch_*/*.c"]
+
+preflight:
+  questions:
+    - "What does the board run today, and does the owner have a copy of that sketch?"
+    - "Are shields, wires, sensors and motors disconnected from the pins?"
+    - "Is the board powered only by a direct USB cable (no hub, no external supply)?"
+    - "Is the Arduino IDE / serial monitor closed?"
+    - "Does the detected board match the requested profile (VID, MCU, name)?"
+  require_explicit_confirmation: true

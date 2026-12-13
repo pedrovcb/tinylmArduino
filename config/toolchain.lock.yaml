@@ -1,0 +1,46 @@
+# Pinned toolchain. setup.sh verifies the sha256 of the downloaded arduino-cli
+# archive and installs the cores below into .tools/arduino (isolated config,
+# the machine's own arduino-cli and the Arduino IDE are never touched).
+version: 1
+retrieved: 2026-12-14
+
+arduino_cli:
+  version: "1.6.0"
+  release_url: https://github.com/arduino/arduino-cli/releases/tag/v1.6.0
+  checksums_url: https://github.com/arduino/arduino-cli/releases/download/v1.6.0/1.6.0-checksums.txt
+  assets:
+    linux_amd64:
+      archive: arduino-cli_1.6.0_Linux_64bit.tar.gz
+      sha256: 321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
+    linux_arm64:
+      archive: arduino-cli_1.6.0_Linux_ARM64.tar.gz
+      sha256: 2ed4e1436bb3be1265966af8eba95dd25e28f3a9f92d0a58d371ed14dbaf550f
+    linux_armv7:
+      archive: arduino-cli_1.6.0_Linux_ARMv7.tar.gz
+      sha256: 4936285be94c9327d8bc44124123789ed9bf6c0288bf826a4c2dd1ba98548667
+    darwin_amd64:
+      archive: arduino-cli_1.6.0_macOS_64bit.tar.gz
+      sha256: af6a30cf5f57cc076b45fe55c6fd389440156f70706e7f8d3302a11a9fe32913
+    darwin_arm64:
+      archive: arduino-cli_1.6.0_macOS_ARM64.tar.gz
+      sha256: dc70f037fcbc8e7add892282bed5bab5eac317ff00bf0dd2f21e4a8e1d338a1c
+    windows_amd64:
+      archive: arduino-cli_1.6.0_Windows_64bit.zip
+      sha256: 2769b9b282ce597db9679d8ec14d726d57004ca4205ef4d7a795bf36b6cdc9d8
+
+cores:
+  # arduino:avr -> Uno R3 (ATmega328P)
+  "arduino:avr": "1.8.8"
+  # arduino:renesas_uno -> Uno R4 Minima / WiFi (RA4M1)
+  "arduino:renesas_uno": "1.6.0"
+  # optional profile, only installed on demand (esp32 extra)
+  "esp32:esp32": null
+
+indexes:
+  arduino: https://downloads.arduino.cc/packages/package_index.json
+  esp32: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+esptool:
+  version: null            # [VERIFICAR] pinned when the ESP32 profile is enabled
+
+python: ">=3.10,<3.14"

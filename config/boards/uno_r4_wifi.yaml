@@ -1,0 +1,59 @@
+# Arduino Uno R4 WiFi: same RA4M1 target as the Minima, plus an ESP32-S3 module
+# that is never touched (only the RA4M1 application area is written).
+id: uno_r4_wifi
+name: Arduino Uno R4 WiFi
+family: renesas
+fqbn: arduino:renesas_uno:unor4wifi
+mcu: Renesas RA4M1
+architecture: arm
+clock_hz: 48000000
+
+flash:
+  total: 262144
+  bootloader: 16384
+  app_max: 245760
+  app_max_estimated: true
+
+sram:
+  total: 32768
+  model_budget: 16384
+
+data_flash:
+  total: 8192
+  writable: false
+
+eeprom:
+  total: 0
+
+fpu: true
+operating_voltage: "5 V, USB power only during tests"
+
+usb:
+  vid: 0x2341
+  pid: null                # [VERIFICAR] on the physical board
+  converter: RA4M1 native USB (USB CDC)
+
+chip:
+  signature: null
+  bootloader: DFU (double-tap reset recovery)
+  coprocessor: ESP32-S3 (not targeted, never flashed)
+
+upload:
+  method: bootloader_dfu
+  tool: arduino-cli
+
+memory_probe: stack_painting
+
+budget:
+  max_uploads_per_run: {smoke: 4, standard: 20, full: 60}
+  flash_endurance_cycles: null
+
+source:
+  - url: https://docs.arduino.cc/hardware/uno-r4-wifi/
+    retrieved: 2026-12-14
+    fields: [mcu, clock_hz, flash.total, sram.total, data_flash.total, fpu, coprocessor]
+
+notes: >
+  Only the RA4M1 side is used. The ESP32-S3 firmware that implements WiFi is
+  part of the board and must stay untouched, which is why ESP32-style uploads
+  are forbidden for this family.
