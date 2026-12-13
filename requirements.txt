@@ -1,0 +1,13 @@
+# Pinned runtime for the [bench] workflow: enough to compile firmware, run the
+# benchmark against a board (or the simulator) and generate the reports.
+# No PyTorch here on purpose: machines that only test boards use this file.
+numpy==2.5.5
+pandas==3.1.2
+matplotlib==3.11.2
+pyserial==3.5
+Jinja2==3.1.6
+PyYAML==6.0.4
+
+# Development / verification tooling
+pytest==9.2.0
+ruff==0.17.7
