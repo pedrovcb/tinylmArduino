@@ -1,0 +1,50 @@
+# Task definition: natural-language robot command -> structured command tokens.
+# Everything downstream (templates, dataset, vocabulary, grammar mask, export,
+# firmware) reads this single file, so the task cannot drift between stages.
+version: 1
+name: robot_command_parsing
+default_language: en
+languages: [en, pt-br]
+
+limits:
+  max_input_tokens: 12   # R3 context budget
+  max_output_tokens: 3   # intent + argument + <eos>
+
+specials:
+  pad: <pad>
+  bos: <bos>
+  eos: <eos>
+  unk: <unk>
+
+# Output grammar. Token 0 is always an intent. When the intent declares an
+# argument, token 1 must come from that argument's grid. The sequence is then
+# closed with <eos>. Every other token is masked out during decoding, so an
+# invalid command can never reach the robot.
+intents:
+  FWD:     {arg: distance, gloss: "move forward"}
+  BACK:    {arg: distance, gloss: "move backward"}
+  TURN_L:  {arg: angle,    gloss: "turn left in place"}
+  TURN_R:  {arg: angle,    gloss: "turn right in place"}
+  STOP:    {arg: null,     gloss: "stop immediately"}
+  SPEED:   {arg: speed,    gloss: "set speed"}
+  BEEP:    {arg: beeps,    gloss: "beep N times"}
+  LED_ON:  {arg: null,     gloss: "turn the builtin LED on"}
+  LED_OFF: {arg: null,     gloss: "turn the builtin LED off"}
+  WAIT:    {arg: wait_s,   gloss: "wait N seconds"}
+  UNKNOWN: {arg: null,     gloss: "out of scope: reject", reject: true}
+
+# Argument grids. Values are the only numbers the model may emit; inputs are
+# normalized to the same digits, so "thirty" and "30" are the same token.
+args:
+  distance: {unit: cm,      prefix: D, values: [10, 20, 30, 50, 75, 100, 150, 200]}
+  angle:    {unit: deg,     prefix: A, values: [15, 30, 45, 60, 90, 120, 180]}
+  speed:    {unit: percent, prefix: S, values: [0, 25, 50, 75, 100]}
+  beeps:    {unit: count,   prefix: B, values: [1, 2, 3]}
+  wait_s:   {unit: s,       prefix: W, values: [1, 2, 5, 10]}
+
+split:
+  by: template_id          # a template never appears in two splits
+  ratios: {train: 0.70, val: 0.15, test: 0.15}
+  ood_from: separate_templates
+
+seed: 20261212
