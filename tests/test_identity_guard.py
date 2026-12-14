@@ -1,0 +1,61 @@
+"""A wrong board must abort before the first write."""
+
+from __future__ import annotations
+
+from tinylm.boards import load_board
+from tinylm.device.base import DeviceInfo
+from tinylm.safety.identity import verify
+from tinylm.safety.preflight import run_preflight
+from tinylm.safety.uploads import UploadCounter
+
+
+def _info(**overrides):
+    base = dict(
+        board_id="uno_r3", port="/dev/ttyUSB0", name="Arduino Uno R3", family="avr",
+        fqbn="arduino:avr:uno", vid="0x2341", signature="1E950F",
+    )
+    base.update(overrides)
+    return DeviceInfo(**base)
+
+
+def test_matching_board_passes(tmp_path):
+    board = load_board("uno_r3")
+    assert verify(board, _info()) == []
+    result = run_preflight(
+        board, _info(), suite="smoke", confirm=True, identity_problems=[],
+        uploads=UploadCounter(tmp_path / "uploads.json"), upload_limit=4,
+    )
+    assert result.ok
+
+
+def test_wrong_board_aborts(tmp_path):
+    board = load_board("uno_r3")
+    problems = verify(board, _info(board_id="uno_r4_minima", fqbn="arduino:renesas_uno:minima"))
+    assert problems
+    result = run_preflight(
+        board, _info(detected=False), suite="smoke", confirm=True,
+        identity_problems=problems, uploads=UploadCounter(tmp_path / "u.json"), upload_limit=4,
+    )
+    assert not result.ok
+
+
+def test_signature_mismatch_aborts():
+    board = load_board("uno_r3")
+    assert verify(board, _info(signature="1E9500"))
+
+
+def test_upload_budget_blocks(tmp_path):
+    board = load_board("uno_r3")
+    counter = UploadCounter(tmp_path / "uploads.json")
+    for _ in range(4):
+        counter.record("uno_r3")
+    result = run_preflight(
+        board, _info(), suite="smoke", confirm=True, identity_problems=[],
+        uploads=counter, upload_limit=4,
+    )
+    assert not result.ok
+    allowed = run_preflight(
+        board, _info(), suite="smoke", confirm=True, identity_problems=[],
+        uploads=counter, upload_limit=4, allow_more_uploads=True,
+    )
+    assert allowed.ok

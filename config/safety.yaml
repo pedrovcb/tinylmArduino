@@ -22,6 +22,7 @@ global:
     - "-U lock"                     # lock bits
     - "-U eeprom:w:"                # EEPROM writes
     - " -e "                        # avrdude chip erase
+    - "--erase"
     - "avrdude -c usbasp"           # ISP programmers
     - "avrdude -c arduinoisp"
     - "openocd"
