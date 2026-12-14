@@ -59,6 +59,45 @@ def test_signature_mismatch_aborts():
     assert verify(board, _info(signature="1E9500"))
 
 
+def test_fqbn_mismatch_aborts_even_with_the_expected_profile_id():
+    board = load_board("uno_r3")
+    problems = verify(board, _info(fqbn="arduino:renesas_uno:minima"))
+    assert any("FQBN" in problem for problem in problems)
+
+
+def test_inaccessible_serial_port_blocks_the_preflight(tmp_path):
+    board = load_board("uno_r3")
+    missing = tmp_path / "ttyACM0"
+    result = run_preflight(
+        board,
+        _info(port=str(missing)),
+        suite="smoke",
+        confirm=True,
+        identity_problems=[],
+        uploads=UploadCounter(tmp_path / "uploads.json"),
+        upload_limit=4,
+        serial_port=str(missing),
+    )
+    assert not result.ok
+    assert any("serial_access" in failure for failure in result.failures())
+
+
+def test_missing_upload_tool_blocks_the_preflight(tmp_path):
+    board = load_board("uno_r3")
+    result = run_preflight(
+        board,
+        _info(),
+        suite="smoke",
+        confirm=True,
+        identity_problems=[],
+        uploads=UploadCounter(tmp_path / "uploads.json"),
+        upload_limit=4,
+        upload_tool_ok=False,
+    )
+    assert not result.ok
+    assert any("upload_tool" in failure for failure in result.failures())
+
+
 def test_upload_budget_blocks(tmp_path):
     board = load_board("uno_r3")
     counter = UploadCounter(tmp_path / "uploads.json")

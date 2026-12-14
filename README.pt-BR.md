@@ -24,13 +24,16 @@ cd tinylmArduino
 source .venv/bin/activate
 tinylm doctor                                     # diagnostica a máquina
 tinylm run --board sim --suite smoke              # primeira execução, sem placa
-tinylm detect                                     # varredura de placas (somente leitura)
+tinylm detect                                     # varredura de placas (somente leitura, mostra o FQBN)
 tinylm run --board uno_r4_minima --suite smoke --confirm
 tinylm report --latest                            # relatório Markdown + figuras
 ```
 
 O `setup.sh` instala tudo localmente (`.venv`, `.tools/arduino`), com versões
-fixadas por sha256, e nunca usa `sudo` nem mexe na Arduino IDE.
+fixadas por sha256, e nunca usa `sudo` nem mexe na Arduino IDE. No Linux a porta
+serial pertence ao grupo `uucp` (Arch) ou `dialout` (Debian/Ubuntu); o
+`tinylm doctor` avisa e imprime o comando `usermod`. Para usar `arduino-cli`
+manualmente, rode `source .tools/env.sh` uma vez.
 
 ## A escada de modelos
 
@@ -39,11 +42,11 @@ logo depois): acurácia pela referência inteira em NumPy, tamanhos pelo compila
 
 | Modelo | Placa | Tipo | Parâmetros | val | test | ood | Orçamento 1 KB | Compilador (sem placa) |
 |---|---|---|---|---|---|---|---|---|
-| `mlp-r3-8b-d16` | Uno R3 | MLP bag-of-words | 14,7 K | 0.989 | 0.946 | 0.918 | acima (1 148 B) | **liga** — 21 796 B flash, 1 307 B SRAM |
+| `mlp-r3-8b-d16` | Uno R3 | MLP bag-of-words | 14,7 K | 0.989 | 0.946 | 0.918 | acima (1 148 B) | **liga** — 21 794 B flash, 1 307 B SRAM |
 | `lm-r3-8b-d16-l1` | Uno R3 | LM causal de 1 camada | 10,5 K | 0.891 | 0.924 | 0.876 | acima (2 364 B) | **não liga** — 2 573 B de 2 048 B |
 | `lm-r4-8b-d48-l2` | Uno R4 | LM causal de 2 camadas | 77,4 K | 0.946 | 0.913 | 0.856 | dentro | liga — 124 156 B flash, 10 136 B SRAM |
 | `lm-r4-8b-d64-l3` | Uno R4 | LM causal de 3 camadas | 177,2 K | 1.000 | 0.978 | 0.897 | dentro | liga — 227 332 B flash, 12 056 B SRAM |
-| `lm-r4-4b-d48-l2` | Uno R4 | ablação em 4 bits | 77,4 K | 0.696 | 0.511 | 0.557 | dentro | liga — 85 684 B flash, 10 136 B SRAM |
+| `lm-r4-4b-d48-l2` | Uno R4 | ablação em 4 bits | 77,4 K | 0.696 | 0.511 | 0.557 | dentro | liga — 91 356 B flash, 10 136 B SRAM |
 
 São duas perguntas diferentes. **Orçamento** é a meta conservadora de 1 KB do
 perfil do R3, usada pelo `export_c.py` antes de compilar. **Compilador** é o
@@ -98,13 +101,19 @@ referência.
 ```bash
 tinylm doctor                              # confere a máquina e imprime como corrigir
 tinylm detect                              # somente leitura: FQBN + porta da placa
-tinylm run --board uno_r4_wifi --suite standard
+tinylm run --board uno_r4_wifi --suite standard --confirm
+tinylm run --board uno_r3 --model mlp-r3-8b-d16 --suite standard --confirm
 tinylm report --latest --zip               # um .zip para enviar + resumo + sha256
 ```
 
-A execução pergunta três confirmações, faz backup quando possível, compila,
-grava e roda o **golden test primeiro** — se o firmware não reproduzir a
-referência inteira, a execução é invalidada. Os resultados ficam em:
+O modelo padrão depende da placa (`uno_r3` → `mlp-r3-8b-d16`, R4 →
+`lm-r4-8b-d48-l2`); um modelo do R4 no R3 é recusado antes de compilar. Conecte
+uma placa por vez, ou passe `--port` explicitamente. A execução pergunta três
+confirmações, faz backup quando possível, compila, grava, espera a porta,
+envia `PING` com retentativas e roda o **golden test primeiro** — se o firmware
+não reproduzir a referência inteira, a execução é invalidada. No R4 (e em um R3
+com optiboot) não é possível ler o firmware original de volta: a execução para e
+pergunta se você tem o sketch original antes de gravar. Os resultados ficam em:
 
 | Caminho | Conteúdo |
 |---|---|
@@ -123,7 +132,8 @@ pelo firmware do benchmark, que só aciona `LED_BUILTIN` e a serial. Guias:
 - **Um único contrato inteiro.** O firmware, a referência em NumPy (`infer_int`) e o
   exportador compartilham o mesmo esquema de ponto fixo. O
   `tests/test_golden_host.py` compila o núcleo C real no PC e o compara token a token
-  com a referência (0 divergências nas 60 frases golden do artefato publicado).
+  com a referência (0 divergências nas frases golden dos cinco artefatos publicados,
+  incluindo os caminhos 4-bit e MLP).
 - **Máscara gramatical.** A decodificação é restrita a cada passo, então é impossível
   emitir um comando inválido (verificado por `tests/test_grammar.py`).
 - **Sem vazamento.** Os splits são atribuídos por gabarito; uma frase usada no treino

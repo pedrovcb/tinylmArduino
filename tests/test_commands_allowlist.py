@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tinylm.device import CommandPlan, check_allowed
@@ -36,3 +38,26 @@ def test_adapters_never_expose_isp_or_erase():
         source = open(module.__file__, encoding="utf-8").read()
         for fragment in ("usbasp", "erase_flash", "lfuse", "write_protect"):
             assert fragment not in source, f"{module.__name__} mentions {fragment}"
+
+
+def test_upload_uses_the_pinned_arduino_cli(monkeypatch):
+    import tinylm.device.bootloader as module
+    from tinylm.toolchain import cli_prefix
+
+    prefix = cli_prefix() or ["/fake/arduino-cli", "--config-file", "/fake/config"]
+    seen: dict = {}
+
+    def fake_run_plan(plan, *, dry_run, timeout=300, env=None):
+        seen["argv"] = list(plan.argv)
+        seen["env"] = env
+        _ = dry_run, timeout
+        return None
+
+    monkeypatch.setattr(module, "cli_prefix", lambda: prefix)
+    monkeypatch.setattr(module, "run_plan", fake_run_plan)
+    adapter = module.BootloaderAdapter("uno_r4_wifi", dry_run=False, port="/dev/ttyACM0")
+    result = adapter.upload(Path("build/uno_r4_wifi/lm-r4-8b-d48-l2"))
+    assert result.ok
+    assert seen["argv"][0] == prefix[0]
+    assert "--config-file" in seen["argv"]
+    assert seen["env"] is not None

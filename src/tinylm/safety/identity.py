@@ -19,8 +19,10 @@ def verify(board: Board, info: DeviceInfo) -> list[str]:
     problems: list[str] = []
     if not info.detected:
         problems.append("no board detected on the expected port")
-    if info.board_id != board.id and info.fqbn != board.fqbn:
+    if info.board_id != board.id:
         problems.append(f"declared {board.id} but detected {info.board_id} ({info.fqbn})")
+    if info.fqbn.lower() != board.fqbn.lower():
+        problems.append(f"declared FQBN {board.fqbn} but detected {info.fqbn or 'unknown'}")
     if board.signature and info.signature and board.signature.lower() != info.signature.lower():
         problems.append(f"chip signature {info.signature} != expected {board.signature}")
     expected_vid = _norm((board.raw.get("usb") or {}).get("vid"))

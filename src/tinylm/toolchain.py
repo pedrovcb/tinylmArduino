@@ -17,11 +17,46 @@ from . import paths
 EXECUTABLE = "arduino-cli.exe" if os.name == "nt" else "arduino-cli"
 TOOLS_DIR = paths.TOOLS / "arduino"
 CONFIG_FILE = TOOLS_DIR / "arduino-cli.yaml"
+CORE_TOOLS_DIR = TOOLS_DIR / "data" / "packages"
 
 
 def pinned_path() -> Path | None:
     candidate = TOOLS_DIR / EXECUTABLE
     return candidate if candidate.exists() else None
+
+
+def core_tool(name: str) -> Path | None:
+    """Locate a tool bundled inside the pinned Arduino cores.
+
+    ``arduino-cli`` installs ``avrdude``/``bossac`` under
+    ``.tools/arduino/data/packages/<vendor>/tools/<name>/<version>/bin``.  The
+    upload path uses arduino-cli itself, but the AVR backup/restore needs the
+    avrdude binary explicitly; looking only at PATH would silently disable the
+    backup on a machine where everything else is correctly installed.
+    """
+    executable = f"{name}.exe" if os.name == "nt" else name
+    candidates = [
+        path
+        for pattern in (
+            f"*/tools/{name}/*/bin/{executable}",
+            f"*/tools/{name}/*/{executable}",
+        )
+        for path in CORE_TOOLS_DIR.glob(pattern)
+        if path.is_file()
+    ]
+    if candidates:
+        return sorted(candidates)[-1]
+    found = shutil.which(executable)
+    return Path(found) if found else None
+
+
+def avrdude() -> tuple[Path | None, Path | None]:
+    """Return ``(binary, configuration)`` for the pinned/core avrdude."""
+    binary = core_tool("avrdude")
+    if binary is None:
+        return None, None
+    configuration = binary.parent.parent / "etc" / "avrdude.conf"
+    return binary, configuration if configuration.exists() else None
 
 
 def arduino_cli() -> str | None:

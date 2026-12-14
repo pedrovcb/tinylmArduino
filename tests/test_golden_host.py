@@ -29,12 +29,14 @@ pytestmark = pytest.mark.skipif(CC is None, reason="no C compiler available")
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _first_artifact() -> Path | None:
+def _artifacts() -> list[Path]:
     root = ROOT / "artifacts"
     if not root.exists():
-        return None
-    candidates = sorted(root.glob("*/model_q.npz"))
-    return candidates[0] if candidates else None
+        return []
+    return sorted(root.glob("*/model_q.npz"))
+
+
+ARTIFACTS = _artifacts()
 
 
 def _tiny_model(tmp_path: Path):
@@ -73,11 +75,15 @@ def _golden_rows(limit: int = 12) -> list[dict]:
     return rows
 
 
-def test_c_kernel_matches_the_integer_reference(tmp_path):
+@pytest.mark.parametrize(
+    "artifact",
+    ARTIFACTS or [None],
+    ids=[path.parent.name for path in ARTIFACTS] or ["tiny"],
+)
+def test_c_kernel_matches_the_integer_reference(artifact, tmp_path):
     from tinylm.quant.model import QuantizedModel
 
-    artifact = _first_artifact()
-    model_path = artifact if artifact else _tiny_model(tmp_path)
+    model_path = Path(artifact) if artifact else _tiny_model(tmp_path)
     model = QuantizedModel.load(model_path)
     task = load_task()
     vocab = Vocab.load(ROOT / "data" / "generated" / "vocab.json")
@@ -134,7 +140,7 @@ def test_headers_are_deterministic(tmp_path):
     from tinylm.export.c_header import config_header, data_header
     from tinylm.quant.model import QuantizedModel
 
-    artifact = _first_artifact()
+    artifact = ARTIFACTS[0] if ARTIFACTS else None
     model_path = artifact if artifact else _tiny_model(tmp_path)
     model = QuantizedModel.load(model_path)
     task = load_task()
@@ -148,3 +154,32 @@ def test_headers_are_deterministic(tmp_path):
     assert first == second
     assert "TINYLM_VOCAB" in first
     assert "TINYLM_TOK" in second
+
+
+def test_committed_artifacts_match_the_current_exporter(tmp_path):
+    """The headers the firmware builds on-site must be the ones this code emits."""
+    from tinylm.boards import load_board
+    from tinylm.export.c_header import write_headers
+    from tinylm.quant.model import QuantizedModel
+
+    if not ARTIFACTS:
+        pytest.skip("no artifacts committed")
+    task = load_task()
+    vocab = Vocab.load(ROOT / "data" / "generated" / "vocab.json")
+    grammar = Grammar(task, vocab)
+    for artifact in ARTIFACTS:
+        target = artifact.parent
+        spec = json.loads((target / "spec.json").read_text(encoding="utf-8"))
+        model = QuantizedModel.load(artifact)
+        assert model.vocab_size == vocab.size, model.id
+        board = load_board(spec["board"])
+        out = tmp_path / model.id
+        write_headers(model, grammar, estimate(model, board).to_dict(), out)
+        for name in ("model_config.h", "model_data.h", "budget.json"):
+            committed = target / "headers" / name
+            assert committed.exists(), f"{model.id}: missing committed {name}"
+            assert out.joinpath(name).read_text(encoding="utf-8") == committed.read_text(
+                encoding="utf-8"
+            ), (
+                f"{model.id}: committed {name} is stale; rerun scripts/export_c.py then pack_artifacts.py"
+            )

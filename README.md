@@ -25,13 +25,16 @@ cd tinylmArduino
 source .venv/bin/activate
 tinylm doctor                                     # diagnoses the machine
 tinylm run --board sim --suite smoke              # first run, no board needed
-tinylm detect                                     # read-only board scan
+tinylm detect                                     # read-only board scan (prints the FQBN)
 tinylm run --board uno_r4_minima --suite smoke --confirm
 tinylm report --latest                            # Markdown report + figures
 ```
 
 `setup.sh` installs everything locally (`.venv`, `.tools/arduino`), pinned by
-sha256, and never uses sudo or touches the Arduino IDE.
+sha256, and never uses sudo or touches the Arduino IDE. On Linux the serial
+device belongs to `uucp` (Arch) or `dialout` (Debian/Ubuntu); `tinylm doctor`
+warns and prints the exact `usermod` command. For manual `arduino-cli` commands,
+`source .tools/env.sh` once.
 
 ## The ladder
 
@@ -40,11 +43,11 @@ right after): accuracy from the integer NumPy reference, sizes from the compiler
 
 | Model | Board | Type | Params | val | test | ood | Budget (1 KB) | Compiler (no board) |
 |---|---|---|---|---|---|---|---|---|
-| `mlp-r3-8b-d16` | Uno R3 | bag-of-words MLP | 14.7 K | 0.989 | 0.946 | 0.918 | above (1 148 B) | **links** — 21 796 B flash, 1 307 B SRAM |
+| `mlp-r3-8b-d16` | Uno R3 | bag-of-words MLP | 14.7 K | 0.989 | 0.946 | 0.918 | above (1 148 B) | **links** — 21 794 B flash, 1 307 B SRAM |
 | `lm-r3-8b-d16-l1` | Uno R3 | 1-layer causal LM | 10.5 K | 0.891 | 0.924 | 0.876 | above (2 364 B) | **does not link** — 2 573 B of 2 048 B |
 | `lm-r4-8b-d48-l2` | Uno R4 | 2-layer causal LM | 77.4 K | 0.946 | 0.913 | 0.856 | within | links — 124 156 B flash, 10 136 B SRAM |
 | `lm-r4-8b-d64-l3` | Uno R4 | 3-layer causal LM | 177.2 K | 1.000 | 0.978 | 0.897 | within | links — 227 332 B flash, 12 056 B SRAM |
-| `lm-r4-4b-d48-l2` | Uno R4 | 4-bit ablation | 77.4 K | 0.696 | 0.511 | 0.557 | within | links — 85 684 B flash, 10 136 B SRAM |
+| `lm-r4-4b-d48-l2` | Uno R4 | 4-bit ablation | 77.4 K | 0.696 | 0.511 | 0.557 | within | links — 91 356 B flash, 10 136 B SRAM |
 
 Two different questions are reported separately. **Budget** is the conservative
 1 KB model budget of the R3 profile, used by `export_c.py` before compiling.
@@ -98,13 +101,19 @@ Python (`src/tinylm/baselines/rules.py`) for reference accuracy.
 ```bash
 tinylm doctor                              # checks the machine, prints exact fixes
 tinylm detect                              # read-only: FQBN + port of the board
-tinylm run --board uno_r4_wifi --suite standard
+tinylm run --board uno_r4_wifi --suite standard --confirm
+tinylm run --board uno_r3 --model mlp-r3-8b-d16 --suite standard --confirm
 tinylm report --latest --zip               # one shareable .zip + summary + sha256
 ```
 
-The run asks three confirmations, backs up when possible, compiles, uploads, and
-runs the **golden test first** — if the firmware does not reproduce the integer
-reference, the run is invalid. Results land in:
+The default model is per board (`uno_r3` → `mlp-r3-8b-d16`, R4 →
+`lm-r4-8b-d48-l2`); an R4 model on the R3 is refused before compiling. Connect
+one board at a time, or pass `--port` explicitly. The run asks three
+confirmations, backs up when possible, compiles, uploads, waits for the port,
+sends `PING` with retries, and runs the **golden test first** — if the firmware
+does not reproduce the integer reference, the run is invalid. On the R4 (and an
+optiboot R3) the original firmware cannot be read back: the run stops and asks
+whether you have the original sketch before writing. Results land in:
 
 | Path | Contents |
 |---|---|
@@ -124,7 +133,8 @@ R4 WiFi).
 - **One integer contract.** The firmware, the NumPy reference (`infer_int`) and
   the exporter share the same fixed-point scheme. `tests/test_golden_host.py`
   compiles the real C kernel on the PC and compares it token by token with the
-  reference (0 divergences on the 60 golden sentences of the shipped artifact).
+  reference (0 divergences on the golden sentences of all five shipped artifacts,
+  including the 4-bit and MLP paths).
 - **Grammar mask.** Decoding is restricted at every step, so an invalid command
   cannot be emitted (verified by `tests/test_grammar.py`).
 - **No leakage.** Splits are assigned per template; a phrasing used in training

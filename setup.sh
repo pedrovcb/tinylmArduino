@@ -153,5 +153,10 @@ else
   echo "  arduino-cli version"
 fi
 echo
+echo "For manual arduino-cli commands: source .tools/env.sh"
 echo "Serial port permission (Linux) is the only step that may need your user:"
-echo "  sudo usermod -aG dialout \$USER   # then log out and back in"
+if getent group uucp >/dev/null 2>&1; then
+  echo "  sudo usermod -aG uucp \$USER   # Arch; then log out and back in (or: newgrp uucp)"
+else
+  echo "  sudo usermod -aG dialout \$USER   # Debian/Ubuntu; then log out and back in"
+fi

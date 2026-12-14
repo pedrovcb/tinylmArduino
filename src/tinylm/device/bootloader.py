@@ -10,9 +10,10 @@ import json
 import subprocess
 from pathlib import Path
 
-from ..boards import Board, load_board
+from ..boards import Board, board_id_for_fqbn, load_board
 from ..data.dataset import sha256_file
 from ..paths import ARTIFACTS, BACKUPS
+from ..toolchain import avrdude, cli_prefix, subprocess_env
 from .base import (
     BackupResult,
     CommandPlan,
@@ -44,11 +45,22 @@ class BootloaderAdapter(DeviceAdapter):
         return usb.get("vid"), usb.get("pid")
 
     def _entry_for_port(self, port: str | None) -> dict | None:
-        for entry in self.board_list():
-            address = (entry.get("port") or {}).get("address")
-            if port is None or address == port:
-                if entry.get("matching_boards"):
+        entries = self.board_list()
+        if port is not None:
+            for entry in entries:
+                address = (entry.get("port") or {}).get("address")
+                if address == port:
                     return entry
+            return None
+
+        # Without an explicit port, only trust an entry whose FQBN is the one
+        # this profile expects. Picking the first matching board would silently
+        # select the other Uno when both are connected.
+        profile = self.profile()
+        for entry in entries:
+            fqbns = [item.get("fqbn") for item in (entry.get("matching_boards") or [])]
+            if profile.fqbn in fqbns:
+                return entry
         return None
 
     def _info_from_entry(self, entry: dict) -> DeviceInfo:
@@ -56,12 +68,13 @@ class BootloaderAdapter(DeviceAdapter):
         port = entry.get("port") or {}
         properties = port.get("properties") or {}
         board = (entry.get("matching_boards") or [{}])[0]
+        fqbn = board.get("fqbn") or profile.fqbn
         return DeviceInfo(
-            board_id=profile.id,
+            board_id=board_id_for_fqbn(fqbn) or profile.id,
             port=port.get("address"),
             name=board.get("name") or profile.name,
             family=self.family,
-            fqbn=board.get("fqbn") or profile.fqbn,
+            fqbn=fqbn,
             vid=properties.get("vid"),
             pid=properties.get("pid"),
             serial_number=properties.get("serialNumber"),
@@ -154,6 +167,15 @@ class BootloaderAdapter(DeviceAdapter):
         return payload.get("detected_ports", [])
 
     # -- writes ----------------------------------------------------------
+    def _avrdude_prefix(self) -> list[str] | None:
+        binary, configuration = avrdude()
+        if binary is None:
+            return None
+        prefix = [str(binary)]
+        if configuration is not None:
+            prefix += ["-C", str(configuration)]
+        return prefix
+
     def _backup_path(self, dest: Path) -> Path:
         dest = Path(dest)
         dest.mkdir(parents=True, exist_ok=True)
@@ -162,9 +184,19 @@ class BootloaderAdapter(DeviceAdapter):
     def backup(self, dest: Path) -> BackupResult:
         profile = self.profile()
         path = self._backup_path(dest)
+        prefix = self._avrdude_prefix()
+        if prefix is None:
+            return BackupResult(
+                None,
+                None,
+                "none",
+                False,
+                "avrdude not found (looked in the pinned cores and PATH); "
+                "the original firmware cannot be saved automatically",
+            )
         plan = CommandPlan(
             [
-                self.programmer,
+                *prefix,
                 "-c",
                 "arduino",
                 "-p",
@@ -180,8 +212,8 @@ class BootloaderAdapter(DeviceAdapter):
             "read the application flash back through the bootloader",
         )
         try:
-            run_plan(plan, dry_run=self.dry_run)
-        except (PermissionError, FileNotFoundError) as exc:
+            run_plan(plan, dry_run=self.dry_run, env=subprocess_env())
+        except (PermissionError, FileNotFoundError, subprocess.CalledProcessError) as exc:
             return BackupResult(None, None, "none", False, str(exc))
         if self.dry_run or not path.exists():
             return BackupResult(
@@ -196,9 +228,18 @@ class BootloaderAdapter(DeviceAdapter):
 
     def upload(self, artifact: Path) -> UploadResult:
         profile = self.profile()
+        prefix = cli_prefix()
+        if prefix is None:
+            return UploadResult(
+                False,
+                [],
+                str(artifact),
+                note="arduino-cli not found (looked in .tools/arduino and PATH); "
+                "run ./setup.sh --tools-only",
+            )
         plan = CommandPlan(
             [
-                "arduino-cli",
+                *prefix,
                 "upload",
                 "-p",
                 self.port or "<port>",
@@ -211,8 +252,8 @@ class BootloaderAdapter(DeviceAdapter):
         )
         check_allowed(plan)
         try:
-            run_plan(plan, dry_run=self.dry_run)
-        except FileNotFoundError as exc:
+            run_plan(plan, dry_run=self.dry_run, env=subprocess_env())
+        except (PermissionError, FileNotFoundError, subprocess.CalledProcessError) as exc:
             return UploadResult(False, plan.argv, str(artifact), note=str(exc))
         if self.dry_run:
             return UploadResult(True, plan.argv, str(artifact), dry_run=True)
@@ -223,9 +264,18 @@ class BootloaderAdapter(DeviceAdapter):
             return RestoreResult(
                 ok=False, verified=False, note="no backup to restore; the owner must reflash"
             )
+        prefix = self._avrdude_prefix()
+        if prefix is None:
+            return RestoreResult(
+                False,
+                False,
+                backup.sha256,
+                None,
+                "avrdude not found (looked in the pinned cores and PATH)",
+            )
         plan = CommandPlan(
             [
-                self.programmer,
+                *prefix,
                 "-c",
                 "arduino",
                 "-p",
@@ -241,8 +291,8 @@ class BootloaderAdapter(DeviceAdapter):
             "write the saved application image back to the board",
         )
         try:
-            run_plan(plan, dry_run=self.dry_run)
-        except (PermissionError, FileNotFoundError) as exc:
+            run_plan(plan, dry_run=self.dry_run, env=subprocess_env())
+        except (PermissionError, FileNotFoundError, subprocess.CalledProcessError) as exc:
             return RestoreResult(False, False, backup.sha256, None, str(exc))
         if self.dry_run:
             return RestoreResult(True, False, backup.sha256, None, "dry-run: nothing written")

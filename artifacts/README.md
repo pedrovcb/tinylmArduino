@@ -40,11 +40,11 @@ Link-time sizes from `arduino-cli 1.6.0`; reports in `results/build/` with
 
 | Model | Flash used / max | SRAM used / max | Result |
 |---|---|---|---|
-| `mlp-r3-8b-d16` | 21 796 / 32 256 B | 1 307 / 2 048 B (741 B for the stack) | **links** |
-| `lm-r3-8b-d16-l1` | 19 144 B before linking | 2 573 / 2 048 B | **does not link** |
+| `mlp-r3-8b-d16` | 21 794 / 32 256 B | 1 307 / 2 048 B (741 B for the stack) | **links** |
+| `lm-r3-8b-d16-l1` | 19 148 B before linking | 2 573 / 2 048 B | **does not link** |
 | `lm-r4-8b-d48-l2` | 124 156 / 262 144 B | 10 136 / 32 768 B | links |
 | `lm-r4-8b-d64-l3` | 227 332 / 262 144 B | 12 056 / 32 768 B | links |
-| `lm-r4-4b-d48-l2` | 85 684 / 262 144 B | 10 136 / 32 768 B | links |
+| `lm-r4-4b-d48-l2` | 91 356 / 262 144 B | 10 136 / 32 768 B | links |
 
 The budget is a conservative design target used before compiling; the compiler is
 the fact. On a 2 KB SRAM part at `ctx=12` the non-generative baseline links and

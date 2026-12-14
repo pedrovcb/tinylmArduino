@@ -1,8 +1,8 @@
 {
   "model": "lm-r4-4b-d48-l2",
   "board": "uno_r4_minima",
-  "weights_bytes": 38496,
-  "flash_estimate": 47168,
+  "weights_bytes": 44160,
+  "flash_estimate": 52832,
   "flash_app_max": 245760,
   "sram_working": 6284,
   "sram_budget": 16384,

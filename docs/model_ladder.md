@@ -9,7 +9,7 @@ to three command tokens come out. What changes is the body and the budget.
 | B1 | classifier | R3, R4 | bag-of-words MLP, 3 output heads, d=16 | 14.7 K | ~15 KB |
 | M-R3 | causal LM | R3 | 1 layer, d=16, 2 heads, ffn=64, ctx=12 | 10.5 K | ~10.5 KB |
 | M-R4a | causal LM | R4 | 2 layers, d=48, 4 heads, ffn=192, ctx=12 | 77.4 K | ~77 KB |
-| M-R4a-4b | causal LM | R4 | same as M-R4a, 4-bit weights (ablation) | 77.4 K | ~39 KB |
+| M-R4a-4b | causal LM | R4 | same as M-R4a, 4-bit weights (ablation) | 77.4 K | ~44 KB |
 | M-R4b | causal LM | R4 | 3 layers, d=64, 4 heads, ffn=256, ctx=12 | 177.2 K | ~177 KB |
 
 The optional GRU from the paper plan is **not** in this release: making a gated
@@ -41,7 +41,10 @@ the PC (golden host test).
 3. **Per-tensor symmetric weight quantization.** int8 by default
    (`[-127, 127]`), int4 (`[-7, 7]`, two values per byte) as the ablation. No
    per-channel scales: one multiplier per layer keeps the kernel and the header
-   small, which matters on the R3.
+   small, which matters on the R3. In the 4-bit export only the **linear
+   matrices and the head** are packed; the embedding tables and RMSNorm gains
+   stay int8 because the kernel reads them byte by byte (unpacking them would
+   make the firmware disagree with the integer reference).
 4. **ReLU in the FFN.** A LUT activation would be one more thing to reproduce;
    ReLU is exact, free, and enough for a two-token classification-style output.
 5. **Integer softmax** (`attention: lut`): scores are requantized to int8, the

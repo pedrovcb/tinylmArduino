@@ -68,7 +68,7 @@ Nothing in the report is estimated: a missing number stays missing.
 | `lm-r3-8b-d16-l1` | R3 | 10 240 B | 16 032 / 28 672 | 2 364 / 1 024 | flash yes, SRAM **no** |
 | `lm-r4-8b-d48-l2` | R4 | 77 400 B | 85 664 / 245 760 | 6 284 / 16 384 | yes |
 | `lm-r4-8b-d64-l3` | R4 | 177 240 B | 188 768 / 245 760 | 8 284 / 16 384 | yes |
-| `lm-r4-4b-d48-l2` | R4 | 38 712 B | 47 168 / 245 760 | 6 284 / 16 384 | yes |
+| `lm-r4-4b-d48-l2` | R4 | 44 160 B | 52 832 / 245 760 | 6 284 / 16 384 | yes |
 
 The flash numbers include the weights plus a 4 KB allowance for the kernel; the
 compiler report from the board replaces the estimate in the paper's table.
@@ -91,12 +91,12 @@ the first model's objects.
 
 | Model | Board | Flash used / max | SRAM used / max | Result |
 |---|---|---|---|---|
-| `mlp-r3-8b-d16` | Uno R3 | 21 796 / 32 256 B (68 %) | 1 307 / 2 048 B (64 %), 741 B left for the stack | **links** |
-| `lm-r3-8b-d16-l1` | Uno R3 | 19 144 B before linking | 2 573 / 2 048 B (125 %) | **does not link**: `data section exceeds available space` |
+| `mlp-r3-8b-d16` | Uno R3 | 21 794 / 32 256 B (67 %) | 1 307 / 2 048 B (64 %), 741 B left for the stack | **links** |
+| `lm-r3-8b-d16-l1` | Uno R3 | 19 148 B before linking | 2 573 / 2 048 B (125 %) | **does not link**: `data section exceeds available space` |
 | `lm-r4-8b-d48-l2` | Uno R4 Minima | 124 156 / 262 144 B (47 %) | 10 136 / 32 768 B (31 %) | **links** |
 | `lm-r4-8b-d48-l2` | Uno R4 WiFi | 136 996 / 262 144 B (52 %) | 12 936 / 32 768 B (39 %) | **links** |
 | `lm-r4-8b-d64-l3` | Uno R4 | 227 332 / 262 144 B (87 %) | 12 056 / 32 768 B (37 %) | **links** |
-| `lm-r4-4b-d48-l2` | Uno R4 | 85 684 / 262 144 B (33 %) | 10 136 / 32 768 B (31 %) | **links** |
+| `lm-r4-4b-d48-l2` | Uno R4 | 91 356 / 262 144 B (35 %) | 10 136 / 32 768 B (31 %) | **links** |
 
 This answers "does the firmware fit", not "how fast does it run". The R3 is not a
 dead end: the non-generative baseline links with 741 B to spare, while the causal

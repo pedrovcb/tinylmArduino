@@ -61,3 +61,16 @@ def load_board(board_id: str) -> Board:
 
 def list_boards() -> list[str]:
     return sorted(p.stem for p in Path(paths.BOARDS).glob("*.yaml"))
+
+
+def board_id_for_fqbn(fqbn: str | None) -> str | None:
+    """Map an FQBN reported by arduino-cli back to our board profile id."""
+    if not fqbn:
+        return None
+    for board_id in list_boards():
+        try:
+            if load_board(board_id).fqbn.lower() == fqbn.lower():
+                return board_id
+        except (FileNotFoundError, KeyError):
+            continue
+    return None

@@ -19,6 +19,20 @@ MAX_SHIFT = 40
 EXP_LUT_SIZE = 256
 EXP_LUT_DIVISOR = 24.0
 
+_LINEAR_PARTS = {"q", "k", "v", "proj", "fc1", "fc2", "head"}
+
+
+def is_packed_weight(name: str, bits: int) -> bool:
+    """True when this tensor is packed into nibbles in the 4-bit export.
+
+    Embeddings and RMSNorm gains stay 8-bit: the kernel reads them byte by byte
+    (``TINYLM_TOK``/``TINYLM_POS``/``layer->norm1``), so packing them would make
+    the firmware disagree with the integer reference.
+    """
+    if bits != 4:
+        return False
+    return name in {"H0", "H1", "H2"} or name.split(".")[-1] in _LINEAR_PARTS
+
 
 def exp_lut() -> np.ndarray:
     """exp(-k/24) mapped to 1..255; index 0 is the maximum (255)."""
@@ -105,6 +119,8 @@ class QuantizedModel:
 
     def weight_bytes(self) -> int:
         total = 0
-        for value in self.weights.values():
-            total += (value.size + 1) // 2 if self.meta["bits"] == 4 else value.size
+        for name, value in self.weights.items():
+            total += (
+                (value.size + 1) // 2 if is_packed_weight(name, self.meta["bits"]) else value.size
+            )
         return total

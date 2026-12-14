@@ -56,6 +56,7 @@ static int32_t div_floor(int32_t numerator, int32_t denominator)
     return quotient;
 }
 
+#if TINYLM_KIND == 0
 static int32_t isqrt32(int32_t value)
 {
     if (value <= 0) {
@@ -69,6 +70,7 @@ static int32_t isqrt32(int32_t value)
     }
     return x < 1 ? 1 : x;
 }
+#endif /* transformer-only */
 
 static int8_t requant(int32_t acc, int32_t mult, uint8_t shift)
 {
@@ -104,16 +106,18 @@ static void linear_row(const int8_t *x, uint16_t in_dim, const int8_t *weights,
                        int8_t *out, uint16_t out_dim)
 {
     for (uint16_t o = 0; o < out_dim; o++) {
-        const int8_t *row = &weights[(uint32_t)o * in_dim];
         int32_t acc = 0;
         for (uint16_t i = 0; i < in_dim; i++) {
-            acc += (int32_t)x[i] * (int32_t)weight_at(row, i);
+            /* The index is in elements, not bytes: 4-bit tensors are packed two
+             * per byte, so row starts can be odd and a row pointer is not valid. */
+            acc += (int32_t)x[i] * (int32_t)weight_at(weights, (uint32_t)o * in_dim + i);
         }
         acc += TINYLM_R32(&bias[o]);
         out[o] = requant(acc, mult, shift);
     }
 }
 
+#if TINYLM_KIND == 0
 static void rmsnorm(const int8_t *x, const int8_t *gamma, int8_t *out, uint16_t dim)
 {
     int32_t squares = 0;
@@ -130,8 +134,10 @@ static void rmsnorm(const int8_t *x, const int8_t *gamma, int8_t *out, uint16_t 
         out[i] = clamp8(div_floor(numerator + rms / 2, rms));
     }
 }
+#endif /* transformer-only */
 
 /* x = rmsnorm(x + branch) over `len` positions. */
+#if TINYLM_KIND == 0
 static void residual_norm(const int8_t *branch, int8_t *x, const int8_t *gamma,
                           int32_t res_mult, uint8_t res_shift, uint8_t len)
 {
@@ -147,6 +153,7 @@ static void residual_norm(const int8_t *branch, int8_t *x, const int8_t *gamma,
     }
     memcpy(buf_x, buf_h, (uint16_t)(len * TINYLM_D_MODEL));
 }
+#endif /* transformer-only */
 
 /* ---------------------------------------------------------------- embedding */
 

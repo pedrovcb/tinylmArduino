@@ -7,6 +7,7 @@ therefore waits for the board to reappear instead of assuming the old port.
 
 from __future__ import annotations
 
+import os
 import time
 
 
@@ -24,6 +25,26 @@ def normalize(value) -> str:
     if isinstance(value, int):
         return f"{value:04x}"
     return str(value).lower().replace("0x", "")
+
+
+def port_accessible(device: str | None) -> bool:
+    """True when the current user may open the serial device.
+
+    ``os.access`` honours Unix group membership and POSIX ACLs, so it catches
+    the ``uucp``/``dialout`` case before the first upload instead of after it.
+    Windows COM ports are not filesystem paths; let ``Serial`` report the real
+    error there.
+    """
+    if not device:
+        return False
+    if os.name == "nt":
+        return True
+    return os.access(device, os.R_OK | os.W_OK)
+
+
+def usb_serial_ports() -> list[dict]:
+    """USB serial ports only, ignoring the dozens of legacy ``ttyS*`` nodes."""
+    return [port for port in describe_ports() if port["vid"] is not None]
 
 
 def matches(port, vid, pid) -> bool:

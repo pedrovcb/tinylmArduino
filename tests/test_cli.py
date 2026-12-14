@@ -6,7 +6,13 @@ import json
 import zipfile
 from pathlib import Path
 
-from tinylm.cli import main
+from tinylm.cli import _default_model, main
+
+
+def test_default_model_is_per_board():
+    assert _default_model("uno_r3") == "mlp-r3-8b-d16"
+    assert _default_model("uno_r4_wifi") == "lm-r4-8b-d48-l2"
+    assert _default_model("uno_r4_minima") == "lm-r4-8b-d48-l2"
 
 
 def test_doctor_reports_and_returns_a_status(capsys):

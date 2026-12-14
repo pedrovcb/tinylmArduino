@@ -19,10 +19,10 @@
     "/home/vcbpe/Projects/tinylmArduino/firmware/sketch_r3"
   ],
   "returncode": 0,
-  "flash_bytes": 21796,
+  "flash_bytes": 21794,
   "flash_max": 32256,
   "sram_bytes": 1307,
   "sram_free": 741,
-  "stdout_tail": "Sketch uses 21796 bytes (67%) of program storage space. Maximum is 32256 bytes.\nGlobal variables use 1307 bytes (63%) of dynamic memory, leaving 741 bytes for local variables. Maximum is 2048 bytes.\n",
+  "stdout_tail": "Sketch uses 21794 bytes (67%) of program storage space. Maximum is 32256 bytes.\nGlobal variables use 1307 bytes (63%) of dynamic memory, leaving 741 bytes for local variables. Maximum is 2048 bytes.\n",
   "stderr_tail": ""
 }

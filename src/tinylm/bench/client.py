@@ -15,6 +15,8 @@ class SerialClient:
     def open(self) -> SerialClient:
         import serial
 
+        if self._serial is not None:
+            self._serial.close()
         self._serial = serial.Serial(self.port, self.baud, timeout=self.timeout)
         self._serial.reset_input_buffer()
         return self
@@ -25,7 +27,7 @@ class SerialClient:
             self._serial = None
 
     def __enter__(self) -> SerialClient:
-        return self.open()
+        return self if self._serial is not None else self.open()
 
     def __exit__(self, *exc) -> None:
         self.close()

@@ -149,7 +149,11 @@ class DeviceAdapter(ABC):
 
 
 def run_plan(
-    plan: CommandPlan, *, dry_run: bool, timeout: int = 300
+    plan: CommandPlan,
+    *,
+    dry_run: bool,
+    timeout: int = 300,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess | None:
     """Execute (or print) a planned command after the allowlist check."""
     check_allowed(plan)
@@ -159,4 +163,6 @@ def run_plan(
     tool = plan.argv[0]
     if shutil.which(tool) is None:
         raise FileNotFoundError(f"required tool not installed: {tool}")
-    return subprocess.run(plan.argv, check=True, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(
+        plan.argv, check=True, capture_output=True, text=True, timeout=timeout, env=env
+    )

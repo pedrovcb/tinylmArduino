@@ -48,8 +48,9 @@ CPython 3.12 on Linux. `setup.sh` tries the hashed install first and falls back 
 
 **Collected without a board** (`no board`):
 
-- the integer NumPy reference and the C kernel agree **bit for bit** on all 60
-  golden sentences of the shipped `lm-r3-8b-d16-l1` artifact;
+- the integer NumPy reference and the C kernel agree **bit for bit** on the
+  golden sentences of **all five shipped artifacts** (8-bit, 4-bit and the MLP
+  classifier), built by the host test;
 - the shipped artifacts reproduce the accuracies in `artifacts/README.md`
   (test 0.924 / ood 0.876 for `lm-r3-8b-d16-l1`);
 - flash and static SRAM from `arduino-cli compile` for all five models
@@ -80,6 +81,8 @@ python scripts/train.py --model config/models/lm-r4-8b-d48-l2.yaml
 python scripts/quantize.py --model config/models/lm-r4-8b-d48-l2.yaml
 python scripts/export_c.py --model config/models/lm-r4-8b-d48-l2.yaml
 tinylm run --board uno_r4_minima --suite standard --confirm
+# R3 (the only model that links there):
+tinylm run --board uno_r3 --model mlp-r3-8b-d16 --suite standard --confirm --no-backup-original-known
 tinylm report --latest
 tinylm verify
 ```

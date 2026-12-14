@@ -37,6 +37,10 @@ class RunSession:
     def on_restore(self, callback: Callable[[], None]) -> None:
         self._restore = callback
 
+    def clear_restore(self) -> None:
+        """Avoid restoring the same backup twice when the run already did it."""
+        self._restore = None
+
     def _handle(self, signum, frame):  # pragma: no cover - signal path
         self.close()
         previous = self._previous.get(signum)

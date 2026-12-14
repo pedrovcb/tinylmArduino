@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from ..grammar import Grammar
-from ..quant.model import QuantizedModel
+from ..quant.model import QuantizedModel, is_packed_weight
 
 KIND_CODES = {"transformer": 0, "mlp": 1}
 
@@ -36,8 +36,10 @@ def _int8_array(name: str, data: np.ndarray, bits: int) -> str:
         low, high = values[0::2], values[1::2]
         packed[: low.size] |= low
         packed[: high.size] |= high << 4
-        flat = packed
-        ctype = "uint8_t"
+        # The struct stores every weight as int8_t; keep the packed byte but
+        # write it as a signed literal so -Werror / -Wpointer-sign stays clean.
+        flat = np.where(packed > 127, packed.astype(np.int16) - 256, packed).astype(np.int8)
+        ctype = "int8_t"
     else:
         ctype = "int8_t"
     lines = []
@@ -153,7 +155,8 @@ def data_header(model: QuantizedModel) -> str:
         "",
     ]
     for name, array in model.weights.items():
-        out.append(_int8_array(f"TINYLM_{_name(name)}", array, bits))
+        tensor_bits = 4 if is_packed_weight(name, bits) else 8
+        out.append(_int8_array(f"TINYLM_{_name(name)}", array, tensor_bits))
     for name, bias in model.biases.items():
         out.append(_int32_array(f"TINYLM_{_name(name)}_BIAS", bias))
 

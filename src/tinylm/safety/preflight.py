@@ -34,6 +34,8 @@ def run_preflight(
     upload_limit: int,
     allow_more_uploads: bool = False,
     backup_possible: bool | None = None,
+    serial_port: str | None = None,
+    upload_tool_ok: bool | None = None,
     questions: list[str] | None = None,
 ) -> PreflightResult:
     result = PreflightResult(ok=True, questions=questions or [])
@@ -46,6 +48,21 @@ def run_preflight(
         allow_more_uploads or used < upload_limit,
         f"{used} uploads recorded, limit {upload_limit} for suite {suite}",
     )
+    if serial_port is not None:
+        from ..device.ports import port_accessible
+
+        result.add(
+            "serial_access",
+            port_accessible(serial_port),
+            f"{serial_port} is not readable/writable by this user; on Linux add the user "
+            "to uucp (Arch) or dialout (Debian/Ubuntu) and log back in",
+        )
+    if upload_tool_ok is not None:
+        result.add(
+            "upload_tool",
+            upload_tool_ok,
+            "arduino-cli for uploads was not found (looked in .tools/arduino and PATH)",
+        )
     if backup_possible is not None:
         result.add("backup", backup_possible, "backup must exist before the first write")
     return result

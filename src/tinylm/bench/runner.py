@@ -15,6 +15,7 @@ import csv
 import json
 import platform
 import sys
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -32,6 +33,7 @@ from ..infer_int.engine import IntEngine
 from ..paths import RESULTS
 from ..safety.audit import AuditLog, current_commit
 from ..safety.session import RunSession
+from ..toolchain import cli_prefix
 from .stats import summarize
 
 SUITE_SETTINGS = {
@@ -255,8 +257,53 @@ def run_simulated(
         audit,
     )
     adapter.restore(backup)
+    session.clear_restore()
     adapter.close()
     return {"manifest": manifest, "simulated": True}
+
+
+def _open_bench_client(
+    port: str | None,
+    vid: str | None,
+    pid: str | None,
+    baud: int,
+    timeout: float = 45.0,
+):
+    """Wait for the post-upload port and prove the firmware answers PING.
+
+    The R4 re-enumerates on native USB and may need a moment before the sketch
+    starts; without this handshake the first query after an upload can time out
+    even though the firmware is fine.
+    """
+    from ..device.ports import usb_serial_ports, wait_for_port
+    from .client import SerialClient
+
+    deadline = time.monotonic() + timeout
+    last_error = "timeout"
+    while time.monotonic() < deadline:
+        target = wait_for_port(vid, pid, timeout=2.0) or port
+        if target is None:
+            # Some native-USB boards re-enumerate with a VID the profile does
+            # not know yet. One board at a time: fall back to any USB serial port.
+            target = next((entry["device"] for entry in usb_serial_ports()), None)
+        if target is None:
+            time.sleep(1.0)
+            continue
+        client = SerialClient(target, baud)
+        try:
+            client.open()
+            if client.ping():
+                return client
+            last_error = f"no PING reply on {target}"
+        except Exception as exc:  # permission, busy port, reboot in progress
+            last_error = str(exc)
+        client.close()
+        time.sleep(1.0)
+    raise SystemExit(
+        f"the board did not answer PING on {port or 'the detected port'} within "
+        f"{timeout:.0f}s ({last_error}); check the USB cable, close the IDE/serial "
+        "monitor, and confirm the serial permissions (uucp/dialout)"
+    )
 
 
 def run_hardware(
@@ -288,18 +335,32 @@ def run_hardware(
     board = load_board(board_id)
     adapter = get_adapter(board_id, dry_run=dry_run, port=port)
     info = adapter.identify()
+    if not info.detected and port is None:
+        # arduino-cli sometimes does not name a native-USB board. If the family
+        # can see exactly one candidate by its USB id, use that port instead of
+        # aborting; the FQBN is still unconfirmed, so the report records it.
+        candidates = [candidate for candidate in adapter.detect() if candidate.port]
+        if len(candidates) == 1:
+            port = candidates[0].port
+            adapter.port = port
+            info = adapter.identify(port)
+            for note in info.notes:
+                print(f"note: {note}")
     problems = verify_identity(board, info)
     uploads = UploadCounter()
 
     if not confirm:
-        if not interactive():
+        if dry_run:
+            confirm = True
+        elif not interactive():
             raise SystemExit(
                 "preflight needs --confirm when there is no terminal to ask "
                 "(USB-only power, no wiring, IDE closed)"
             )
-        confirm = confirm_power_and_wiring()
-        if not confirm:
-            raise SystemExit("run cancelled by the operator")
+        else:
+            confirm = confirm_power_and_wiring()
+            if not confirm:
+                raise SystemExit("run cancelled by the operator")
 
     preflight = run_preflight(
         board,
@@ -311,12 +372,14 @@ def run_hardware(
         upload_limit=upload_limit,
         allow_more_uploads=allow_more_uploads,
         backup_possible=None,
+        serial_port=info.port,
+        upload_tool_ok=cli_prefix() is not None,
     )
     if not preflight.ok:
         raise SystemExit("preflight failed:\n  " + "\n  ".join(preflight.failures()))
 
     manager = RestoreManager(adapter, audit)
-    outcome = manager.take_backup(accept_missing=no_backup_original_known)
+    outcome = manager.take_backup(accept_missing=no_backup_original_known or dry_run)
     if not outcome.accepted and interactive() and confirm_no_backup(board.name):
         outcome = manager.take_backup(accept_missing=True)
     if not outcome.accepted:
@@ -344,20 +407,27 @@ def run_hardware(
     if dry_run:
         build_cmd.append("--dry-run")
     subprocess.run(build_cmd, check=True, timeout=900)
+    if dry_run:
+        upload = adapter.upload(build_dir)
+        print("[dry-run] stopping before the serial benchmark; nothing was written")
+        session.clear_restore()
+        return {"manifest": None, "simulated": False, "dry_run": True, "upload": upload.ok}
+
     upload = adapter.upload(build_dir)
     if not upload.ok:
         raise SystemExit(f"upload failed: {upload.note}")
     uploads.record(board_id)
 
-    from ..device.ports import wait_for_port
-    from .client import SerialClient
-
     usb = board.raw.get("usb") or {}
-    # The R4 re-enumerates after an upload: wait for the board to come back.
-    target_port = wait_for_port(usb.get("vid"), usb.get("pid"), timeout=20.0) or port or info.port
-    if target_port is None:
-        raise SystemExit("the board did not reappear on a serial port after the upload")
-    with SerialClient(target_port, adapter.serial_params()["baud"]) as client:
+    # The R4 re-enumerates after an upload; wait for it and prove it answers
+    # PING before sending golden-test sentences.
+    client = _open_bench_client(
+        port or info.port,
+        usb.get("vid"),
+        usb.get("pid"),
+        adapter.serial_params()["baud"],
+    )
+    try:
         manifest = collect(
             RunContext(
                 board_id=board_id,
@@ -372,5 +442,8 @@ def run_hardware(
             uploads=1,
             safety=safety,
         )
+    finally:
+        client.close()
     restore = manager.restore(outcome.backup)
+    session.clear_restore()
     return {"manifest": manifest, "simulated": False, "restore_verified": restore.verified}

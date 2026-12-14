@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import shutil
+import subprocess
 import sys
 import zipfile
 from datetime import date
@@ -21,6 +23,7 @@ from .data.dataset import sha256_file
 
 DEFAULT_MODEL = "lm-r4-8b-d48-l2"
 SIM_MODEL = "lm-r3-8b-d16-l1"
+BOARD_DEFAULT_MODELS = {"uno_r3": "mlp-r3-8b-d16"}
 
 
 # --------------------------------------------------------------------------
@@ -30,6 +33,10 @@ def _ok(name: str, detail: str = "") -> dict:
     return {"name": name, "ok": True, "detail": detail}
 
 
+def _warn(name: str, detail: str, fix: str = "") -> dict:
+    return {"name": name, "ok": True, "warn": True, "detail": detail, "fix": fix}
+
+
 def _fail(name: str, detail: str, fix: str) -> dict:
     return {"name": name, "ok": False, "detail": detail, "fix": fix}
 
@@ -37,11 +44,36 @@ def _fail(name: str, detail: str, fix: str) -> dict:
 def _print_checks(checks: list[dict], title: str) -> bool:
     print(title)
     for check in checks:
-        mark = "ok  " if check["ok"] else "FAIL"
+        mark = "WARN" if check.get("warn") else ("ok  " if check["ok"] else "FAIL")
         print(f"  [{mark}] {check['name']}: {check['detail']}")
-        if not check["ok"] and check.get("fix"):
+        if check.get("fix"):
             print(f"         fix: {check['fix']}")
     return all(check["ok"] for check in checks)
+
+
+def _default_model(board_id: str) -> str:
+    """The model used when `--model` is omitted, per board."""
+    return BOARD_DEFAULT_MODELS.get(board_id, DEFAULT_MODEL)
+
+
+def _validate_model_for_board(model_id: str, model_dir: Path, board_id: str) -> None:
+    """Refuse an R4 model on an R3 (or vice versa) before compiling."""
+    spec_path = model_dir / "spec.json"
+    if not spec_path.exists():
+        return
+    target = json.loads(spec_path.read_text(encoding="utf-8")).get("board")
+    if not target or target == board_id:
+        return
+    try:
+        same_family = load_board(target).family == load_board(board_id).family
+    except (FileNotFoundError, KeyError):
+        same_family = True
+    if not same_family:
+        raise SystemExit(
+            f"model {model_id} targets {target}, but --board is {board_id}; "
+            "use the model listed for this board (R3: mlp-r3-8b-d16, "
+            "R4: lm-r4-*)."
+        )
 
 
 def _artifacts_model(model_id: str | None) -> tuple[str, Path]:
@@ -85,7 +117,7 @@ def cmd_doctor(args) -> int:
     except ModuleNotFoundError:
         checks.append(_ok("torch (optional)", "not installed: artifacts/ is enough to benchmark"))
 
-    from .toolchain import arduino_cli, describe
+    from .toolchain import arduino_cli, cli_prefix, core_tool, describe, subprocess_env
 
     if arduino_cli():
         checks.append(_ok("arduino-cli", describe()))
@@ -96,6 +128,49 @@ def cmd_doctor(args) -> int:
                 "not found (PATH and .tools/arduino)",
                 "run ./setup.sh (Linux/macOS) or .\\setup.ps1 (Windows), "
                 "which installs the pinned arduino-cli into .tools/",
+            )
+        )
+    prefix = cli_prefix()
+    if prefix:
+        checks.append(_ok("upload tool", f"{prefix[0]} (pinned for uploads)"))
+    else:
+        checks.append(
+            _fail(
+                "upload tool",
+                "arduino-cli unavailable for the upload step",
+                "run ./setup.sh --tools-only (or .\\setup.ps1) and retry",
+            )
+        )
+    if prefix:
+        core_list = subprocess.run(
+            [*prefix, "core", "list"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=subprocess_env(),
+        )
+        missing = [
+            core for core in ("arduino:avr", "arduino:renesas_uno") if core not in core_list.stdout
+        ]
+        if missing:
+            checks.append(
+                _warn(
+                    "cores",
+                    f"missing: {', '.join(missing)}",
+                    "run ./setup.sh --tools-only to install the pinned cores",
+                )
+            )
+        else:
+            checks.append(_ok("cores", "arduino:avr and arduino:renesas_uno installed"))
+    for tool in ("avrdude", "bossac"):
+        path = core_tool(tool)
+        checks.append(
+            _ok(f"core tool {tool}", str(path))
+            if path
+            else _warn(
+                f"core tool {tool}",
+                "not found in .tools/arduino",
+                "run ./setup.sh --tools-only; AVR backup needs avrdude, R4 upload needs bossac",
             )
         )
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
@@ -109,12 +184,64 @@ def cmd_doctor(args) -> int:
         )
     )
     try:
-        from serial.tools import list_ports
+        from .device.ports import port_accessible, usb_serial_ports
 
-        ports = list(list_ports.comports())
-        checks.append(_ok("serial ports", f"{len(ports)} found"))
+        ports = usb_serial_ports()
+        if ports:
+            blocked = [port["device"] for port in ports if not port_accessible(port["device"])]
+            if blocked:
+                checks.append(
+                    _fail(
+                        "serial access",
+                        f"cannot open: {', '.join(blocked)}",
+                        "sudo usermod -aG uucp $USER (Arch) or dialout (Debian/Ubuntu), "
+                        "then log out and back in; or grant an ACL on the device",
+                    )
+                )
+            else:
+                checks.append(
+                    _ok(
+                        "serial access",
+                        f"{len(ports)} USB serial port(s): "
+                        + ", ".join(port["device"] for port in ports),
+                    )
+                )
+        else:
+            checks.append(
+                _warn(
+                    "serial access",
+                    "no USB serial port connected yet",
+                    "plug the board in and rerun doctor; if it then fails, add the user to "
+                    "uucp (Arch) or dialout (Debian/Ubuntu)",
+                )
+            )
     except ModuleNotFoundError:
         checks.append(_fail("serial ports", "pyserial missing", "pip install -e '.[bench]'"))
+    if platform.system() == "Linux" and os.geteuid() != 0:
+        import grp
+
+        groups = set()
+        for gid in os.getgroups():
+            try:
+                groups.add(grp.getgrgid(gid).gr_name)
+            except KeyError:
+                continue
+        if not ({"uucp", "dialout"} & groups):
+            checks.append(
+                _warn(
+                    "serial groups",
+                    f"user groups: {', '.join(sorted(groups)) or 'unknown'}",
+                    "sudo usermod -aG uucp $USER (Arch) or dialout (Debian/Ubuntu), "
+                    "then log out and back in",
+                )
+            )
+        else:
+            checks.append(
+                _ok(
+                    "serial groups",
+                    f"member of {'uucp' if 'uucp' in groups else 'dialout'}",
+                )
+            )
     usage = shutil.disk_usage(paths.ROOT)
     free_gb = usage.free / 1e9
     checks.append(
@@ -123,7 +250,12 @@ def cmd_doctor(args) -> int:
         else _fail("disk", f"{free_gb:.1f} GB free", "free at least 1 GB")
     )
     ok = _print_checks(checks, "tinylm doctor")
-    print("\nAll good." if ok else "\nFix the FAIL lines above and rerun.")
+    if not ok:
+        print("\nFix the FAIL lines above and rerun.")
+    elif any(check.get("warn") for check in checks):
+        print("\nNo blocking problems; review the WARN lines before plugging the board.")
+    else:
+        print("\nAll good.")
     return 0 if ok else 1
 
 
@@ -150,9 +282,16 @@ def cmd_detect(args) -> int:
         for info in found:
             redacted = info.redacted()
             print(
-                f"{profile.id:16s} {profile.name:28s} port={info.port} "
+                f"{profile.id:16s} {info.name:28s} port={info.port} fqbn={info.fqbn} "
                 f"vid={redacted.vid} pid={redacted.pid} serial={redacted.serial_number}"
             )
+            if info.fqbn.lower() != profile.fqbn.lower():
+                print(
+                    f"  !! declared {profile.fqbn} but the board reports {info.fqbn}; "
+                    "use the profile that matches the board silkscreen"
+                )
+            for note in info.notes:
+                print(f"  note: {note}")
     if not any_found:
         print("\nNo board detected. Only a read-only scan was performed.")
     return 0
@@ -169,9 +308,10 @@ def cmd_run(args) -> int:
     upload_limits = {"smoke": 4, "standard": 20, "full": 60}
     if not args.board or args.board == "auto":
         args.board = "sim" if args.sim else _pick_board()
-    model_id, model_dir = _artifacts_model(
-        args.model or (SIM_MODEL if args.board == "sim" else DEFAULT_MODEL)
-    )
+    default_model = SIM_MODEL if args.board == "sim" else _default_model(args.board)
+    model_id, model_dir = _artifacts_model(args.model or default_model)
+    if args.board != "sim":
+        _validate_model_for_board(model_id, model_dir, args.board)
 
     session = RunSession()
     try:
@@ -218,8 +358,11 @@ def cmd_run(args) -> int:
     finally:
         session.close()
 
+    if outcome.get("dry_run") and not outcome.get("manifest"):
+        print("\ndry-run complete: all commands were printed, nothing was written to the board")
+        return 0
     print(f"\nrun manifest: {outcome['manifest']}")
-    if args.report:
+    if args.report and outcome.get("manifest"):
         from .report.build import build_report
 
         report = build_report(run_manifest=Path(outcome["manifest"]))

@@ -22,8 +22,8 @@
 #define TINYLM_EXP_DIVISOR 24
 
 /* Static memory budget predicted by src/tinylm/export/budget.py */
-#define TINYLM_BUDGET_WEIGHTS 38496
-#define TINYLM_BUDGET_FLASH 47168
+#define TINYLM_BUDGET_WEIGHTS 44160
+#define TINYLM_BUDGET_FLASH 52832
 #define TINYLM_BUDGET_SRAM 6284
 
 /* Requantization constants: y = (acc * mult + (1 << (shift - 1))) >> shift */
