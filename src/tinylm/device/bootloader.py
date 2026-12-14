@@ -7,7 +7,6 @@ turns dry-run off, and every plan goes through the safety allowlist first.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,6 +23,7 @@ from .base import (
     check_allowed,
     run_plan,
 )
+from .ports import find_ports, port_exists
 
 
 class BootloaderAdapter(DeviceAdapter):
@@ -37,67 +37,90 @@ class BootloaderAdapter(DeviceAdapter):
         return load_board(self.board_id)
 
     # -- read-only -------------------------------------------------------
-    def _ports(self):
-        try:
-            from serial.tools import list_ports
-        except ModuleNotFoundError:  # pragma: no cover - bench extra always has pyserial
-            return []
-        return list(list_ports.comports())
 
-    def _usb_matches(self, port) -> bool:
+    def _usb_ids(self) -> tuple:
         profile = self.profile()
-        vid = str(profile.raw["usb"].get("vid") or "").lower().replace("0x", "")
-        pid = str(profile.raw["usb"].get("pid") or "").lower().replace("0x", "")
-        if not vid or port.vid is None:
-            return False
-        if f"{port.vid:04x}" != vid:
-            return False
-        if pid and port.pid is not None and f"{port.pid:04x}" != pid:
-            return False
-        return True
+        usb = profile.raw.get("usb") or {}
+        return usb.get("vid"), usb.get("pid")
+
+    def _entry_for_port(self, port: str | None) -> dict | None:
+        for entry in self.board_list():
+            address = (entry.get("port") or {}).get("address")
+            if port is None or address == port:
+                if entry.get("matching_boards"):
+                    return entry
+        return None
+
+    def _info_from_entry(self, entry: dict) -> DeviceInfo:
+        profile = self.profile()
+        port = entry.get("port") or {}
+        properties = port.get("properties") or {}
+        board = (entry.get("matching_boards") or [{}])[0]
+        return DeviceInfo(
+            board_id=profile.id,
+            port=port.get("address"),
+            name=board.get("name") or profile.name,
+            family=self.family,
+            fqbn=board.get("fqbn") or profile.fqbn,
+            vid=properties.get("vid"),
+            pid=properties.get("pid"),
+            serial_number=properties.get("serialNumber"),
+            signature=profile.signature,
+            bootloader=(profile.raw.get("chip") or {}).get("bootloader"),
+            notes=["identified with arduino-cli board list (read-only)"],
+        )
 
     def detect(self) -> list[DeviceInfo]:
+        """Boards matching this profile: FQBN first, USB ids as a fallback."""
         profile = self.profile()
-        found = []
-        for port in self._ports():
-            if not self._usb_matches(port):
-                continue
+        found: list[DeviceInfo] = []
+        for entry in self.board_list():
+            board = (entry.get("matching_boards") or [{}])[0]
+            if board.get("fqbn") == profile.fqbn:
+                found.append(self._info_from_entry(entry))
+        if found:
+            return found
+
+        vid, pid = self._usb_ids()
+        for device in find_ports(vid, pid):
             found.append(
                 DeviceInfo(
                     board_id=profile.id,
-                    port=port.device,
-                    name=profile.name,
-                    family=self.family,
-                    fqbn=profile.fqbn,
-                    vid=f"0x{port.vid:04X}" if port.vid else None,
-                    pid=f"0x{port.pid:04X}" if port.pid else None,
-                    serial_number=port.serial_number,
-                    signature=profile.signature,
-                    bootloader=(profile.raw.get("chip") or {}).get("bootloader"),
-                )
-            )
-        if not found and self.port:
-            # An explicit port is allowed, but it must still match the profile.
-            found.append(
-                DeviceInfo(
-                    board_id=profile.id,
-                    port=self.port,
+                    port=device,
                     name=profile.name,
                     family=self.family,
                     fqbn=profile.fqbn,
                     signature=profile.signature,
-                    notes=["port passed explicitly; USB identity not verified"],
+                    notes=["port matched by USB id; FQBN not confirmed by arduino-cli"],
                 )
             )
         return found
 
     def identify(self, port: str | None = None) -> DeviceInfo:
         target = port or self.port
-        candidates = self.detect()
-        for candidate in candidates:
-            if target is None or candidate.port == target:
-                return candidate
+        entry = self._entry_for_port(target)
+        if entry is not None:
+            info = self._info_from_entry(entry)
+            info.port = target or info.port
+            return info
+
         profile = self.profile()
+        if target and port_exists(target):
+            vid, pid = self._usb_ids()
+            matching = find_ports(vid, pid)
+            return DeviceInfo(
+                board_id=profile.id,
+                port=target,
+                name=profile.name,
+                family=self.family,
+                fqbn=profile.fqbn,
+                signature=profile.signature,
+                notes=[
+                    f"port exists but arduino-cli did not name it; expected FQBN {profile.fqbn}",
+                ]
+                + ([f"the profile USB id is on {matching}"] if matching else []),
+            )
+
         return DeviceInfo(
             board_id=profile.id,
             port=target,
@@ -109,15 +132,18 @@ class BootloaderAdapter(DeviceAdapter):
         )
 
     def board_list(self) -> list[dict]:
-        """Read-only `arduino-cli board list` output, if the tool exists."""
-        tool = shutil.which("arduino-cli")
-        if tool is None:
+        """Read-only `arduino-cli board list` output (pinned binary first)."""
+        from ..toolchain import cli_prefix, subprocess_env
+
+        prefix = cli_prefix()
+        if prefix is None:
             return []
         result = subprocess.run(
-            [tool, "board", "list", "--format", "json"],
+            [*prefix, "board", "list", "--format", "json"],
             capture_output=True,
             text=True,
             timeout=30,
+            env=subprocess_env(),
         )
         if result.returncode != 0:
             return []

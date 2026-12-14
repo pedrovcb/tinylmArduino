@@ -84,6 +84,7 @@ def collect(
     audit: AuditLog,
     *,
     uploads: int = 0,
+    safety: dict[str, Any] | None = None,
 ) -> Path:
     settings = SUITE_SETTINGS[ctx.suite]
     task = load_task()
@@ -213,6 +214,7 @@ def collect(
         },
         "memory": memory,
         "uploads": uploads,
+        "safety": safety or {},
         "hashes": {
             "model_q": sha256_file(ctx.model_dir / "model_q.npz"),
             "headers": sha256_file(ctx.model_dir / "headers" / "model_data.h"),
@@ -275,6 +277,11 @@ def run_hardware(
     from ..device import get_adapter
     from ..safety.identity import verify as verify_identity
     from ..safety.preflight import run_preflight
+    from ..safety.prompts import (
+        confirm_no_backup,
+        confirm_power_and_wiring,
+        interactive,
+    )
     from ..safety.restore import RestoreManager
     from ..safety.uploads import UploadCounter
 
@@ -283,6 +290,17 @@ def run_hardware(
     info = adapter.identify()
     problems = verify_identity(board, info)
     uploads = UploadCounter()
+
+    if not confirm:
+        if not interactive():
+            raise SystemExit(
+                "preflight needs --confirm when there is no terminal to ask "
+                "(USB-only power, no wiring, IDE closed)"
+            )
+        confirm = confirm_power_and_wiring()
+        if not confirm:
+            raise SystemExit("run cancelled by the operator")
+
     preflight = run_preflight(
         board,
         info,
@@ -299,9 +317,17 @@ def run_hardware(
 
     manager = RestoreManager(adapter, audit)
     outcome = manager.take_backup(accept_missing=no_backup_original_known)
+    if not outcome.accepted and interactive() and confirm_no_backup(board.name):
+        outcome = manager.take_backup(accept_missing=True)
     if not outcome.accepted:
         raise SystemExit(outcome.detail)
     session.on_restore(lambda: manager.restore(outcome.backup))
+    safety = {
+        "operator_confirmed_power": True,
+        "backup_coverage": outcome.backup.coverage,
+        "backup_verified": outcome.backup.verified,
+        "owner_has_original": bool(no_backup_original_known or not outcome.backup.usable),
+    }
 
     # Compile and write the firmware, then benchmark over the serial port.
     build_dir = paths.ROOT / "build" / board_id / model_id
@@ -323,10 +349,15 @@ def run_hardware(
         raise SystemExit(f"upload failed: {upload.note}")
     uploads.record(board_id)
 
+    from ..device.ports import wait_for_port
     from .client import SerialClient
 
-    target_port = port or info.port
-    with SerialClient(target_port or "", adapter.serial_params()["baud"]) as client:
+    usb = board.raw.get("usb") or {}
+    # The R4 re-enumerates after an upload: wait for the board to come back.
+    target_port = wait_for_port(usb.get("vid"), usb.get("pid"), timeout=20.0) or port or info.port
+    if target_port is None:
+        raise SystemExit("the board did not reappear on a serial port after the upload")
+    with SerialClient(target_port, adapter.serial_params()["baud"]) as client:
         manifest = collect(
             RunContext(
                 board_id=board_id,
@@ -339,6 +370,7 @@ def run_hardware(
             info.redacted().__dict__,
             audit,
             uploads=1,
+            safety=safety,
         )
     restore = manager.restore(outcome.backup)
     return {"manifest": manifest, "simulated": False, "restore_verified": restore.verified}
