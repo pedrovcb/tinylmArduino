@@ -1,0 +1,139 @@
+{% if run.simulated %}> **SIMULATED RUN.** This report was produced by the virtual device. Timings are
+> host timings and none of these numbers may feed the paper's tables.
+
+{% endif %}# Run report — {{ run.model }} on {{ run.board }}
+
+Generated {{ generated_at }} from `{{ run.run_id }}`.
+
+## 1. Executive summary
+
+| Field | Value |
+|---|---|
+| Run | `{{ run.run_id }}` |
+| Type | **{{ "SIMULATED" if run.simulated else "HARDWARE" }}** |
+| Board | `{{ run.board }}` |
+| Model | `{{ run.model }}` |
+| Suite | `{{ run.suite }}` |
+| Golden test | {{ run.golden.n }} sentences, **{{ run.golden.mismatches }} divergences** |
+| Exact match (test) | {% if 'test' in accuracy.splits %}{{ "%.1f"|format(accuracy.splits['test'].exact_match * 100) }} %{% else %}not measured{% endif %} |
+| Exact match (OOD) | {% if 'ood' in accuracy.splits %}{{ "%.1f"|format(accuracy.splits['ood'].exact_match * 100) }} %{% else %}not measured{% endif %} |
+| Latency / token | {{ "%.1f"|format(latency.tok_us.mean) }} µs (p95 {{ "%.1f"|format(latency.tok_us.p95) }} µs) |
+| Peak stack | {{ latency.peak_stack }} B (0 means not measured) |
+
+{% if run.golden.mismatches > 0 %}
+**The golden test failed.** Every number below is invalid until the firmware
+matches the integer reference.
+{% endif %}
+
+## 2. Device identification
+
+| Field | Detected |
+|---|---|
+| Name | {{ device.get('name', 'n/a') }} |
+| Family | {{ device.get('family', 'n/a') }} |
+| FQBN | {{ device.get('fqbn', 'n/a') }} |
+| Port | {{ device.get('port', 'n/a') }} |
+| VID:PID | {{ device.get('vid', 'n/a') }}:{{ device.get('pid', 'n/a') }} |
+| Serial (redacted) | {{ device.get('serial_number', 'n/a') }} |
+| Chip signature | {{ device.get('signature', 'n/a') }} |
+| Notes | {{ device.get('notes', []) | join('; ') }} |
+
+Conformance against the reference profile is checked by the preflight
+(`config/boards/{{ run.board }}.yaml`); divergences abort the run before writing.
+
+## 3. Environment
+
+| Field | Value |
+|---|---|
+| tinylm | {{ run.environment.tinylm }} |
+| Python | {{ run.environment.python }} |
+| Platform | {{ run.environment.platform }} |
+| NumPy | {{ run.environment.numpy }} |
+| pyserial | {{ run.environment.pyserial }} |
+| Commit | `{{ run.environment.commit or 'unknown' }}` |
+| Model hash | `{{ run.hashes.model_q[:16] }}…` |
+| Headers hash | `{{ run.hashes.headers[:16] }}…` |
+| Test set hash | `{{ run.hashes.dataset[:16] }}…` |
+
+## 4. Safety and restore
+
+- Uploads in this run: {{ run.uploads }}.
+- Backup/restore events are in `audit.jsonl`; a restore is mandatory and runs
+  even if the benchmark fails or is interrupted.
+- The firmware lint (no EEPROM/NVS, no pins outside `LED_BUILTIN`) is part of
+  `pytest` and runs before any build.
+{% if run.simulated %}
+- Simulated run: no device was written, so no backup was required.
+{% endif %}
+
+## 5. Methodology
+
+- Golden test first: the device must reproduce `tinylm.infer_int` (integer NumPy
+  reference) token by token, otherwise the run is invalid.
+- Accuracy: every sentence of the split is sent, exact match of the full command.
+- Latency: {{ latency.reps }} repetitions after {{ latency.warmup }} warm-up
+  passes, `micros()` on the device, per sentence and per token.
+- Memory: static model SRAM reported by the firmware, peak stack measured with
+  the AVR stack pointer (0 on boards where it is not measured).
+
+## 6. Results
+
+| Split | Sentences | Exact match |
+|---|---|---|
+{% for name, split in accuracy.splits.items() -%}
+| {{ name }} | {{ split.n }} | {{ "%.1f"|format(split.exact_match * 100) }} % |
+{% endfor %}
+
+| Latency | total (µs) | per token (µs) |
+|---|---|---|
+| mean | {{ "%.1f"|format(latency.total_us.mean) }} | {{ "%.1f"|format(latency.tok_us.mean) }} |
+| std | {{ "%.1f"|format(latency.total_us.std) }} | {{ "%.1f"|format(latency.tok_us.std) }} |
+| p50 | {{ "%.1f"|format(latency.total_us.p50) }} | {{ "%.1f"|format(latency.tok_us.p50) }} |
+| p95 | {{ "%.1f"|format(latency.total_us.p95) }} | {{ "%.1f"|format(latency.tok_us.p95) }} |
+| min / max | {{ "%.0f"|format(latency.total_us.min) }} / {{ "%.0f"|format(latency.total_us.max) }} | {{ "%.0f"|format(latency.tok_us.min) }} / {{ "%.0f"|format(latency.tok_us.max) }} |
+
+{% if figures.accuracy %}![accuracy](figures/{{ figures.accuracy }}){% endif %}
+{% if figures.latency %}![latency](figures/{{ figures.latency }}){% endif %}
+
+Memory report from the device: `{{ run.memory }}`.
+
+### Compilation budget (static prediction)
+
+See `artifacts/{{ run.model }}/headers/budget.json`; the compiler report from the
+build step is stored under `results/build/`.
+
+## 7. Error analysis
+
+{{ error_count }} wrong sentences{% if error_count > 20 %} (first 20 shown){% endif %}.
+
+{% if errors %}
+| split | text | expected | predicted |
+|---|---|---|---|
+{% for row in errors -%}
+| {{ row.split }} | {{ row.text }} | {{ row.target }} | {{ row.predicted }} |
+{% endfor %}
+{% else %}
+No errors in this run.
+{% endif %}
+
+## 8. Anomalies and limitations
+
+- Invalid commands emitted: 0 by construction (grammar mask); the property is
+  verified by `tests/test_grammar.py`.
+- Metrics that could not be measured appear as `0` with an explicit note, never
+  estimated.
+- A simulated run is not evidence of on-device behaviour.
+
+## 9. How to reproduce
+
+```bash
+{{ run.commands.run }}
+{{ run.commands.report }}
+{{ run.commands.verify }}
+```
+
+## 10. Appendix
+
+- Raw data: `data/accuracy.csv`, `data/latency.csv`, `data/run.json`.
+- Full manifest: `manifest.json` in this folder.
+- Artifact manifest with every sha256: `artifacts/manifest.json`.
