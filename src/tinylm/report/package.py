@@ -33,6 +33,11 @@ class PackageResult:
 
 
 def _summary(run: dict) -> str:
+    if run.get("runs"):
+        models = len(run["runs"])
+        return (
+            f"{models} models @ {run.get('board')} | suite {run.get('suite')} | {run.get('run_id')}"
+        )
     splits = run.get("accuracy", {}).get("splits", {})
     test = splits.get("test", {}).get("exact_match")
     ood = splits.get("ood", {}).get("exact_match")
@@ -55,7 +60,10 @@ def build_package(run_manifest: Path, report_dir: Path) -> PackageResult:
 
     out_dir = ROOT / "dist"
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f"tinylm-{run['board']}-{run['model']}-{run['run_id']}.zip"
+    if run.get("runs"):
+        name = f"tinylm-{run['board']}-{run.get('suite', 'standard')}-{run['run_id']}.zip"
+    else:
+        name = f"tinylm-{run['board']}-{run['model']}-{run['run_id']}.zip"
     target = out_dir / name
 
     files: dict[str, bytes] = {}
@@ -73,17 +81,38 @@ def build_package(run_manifest: Path, report_dir: Path) -> PackageResult:
         "format": 1,
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "board": run.get("board"),
-        "model": run.get("model"),
+        "model": run.get("model") or ("multiple" if run.get("runs") else None),
         "run_id": run.get("run_id"),
         "suite": run.get("suite"),
         "simulated": run.get("simulated"),
         "on_board": not run.get("simulated", False),
-        "golden_passed": run.get("golden", {}).get("passed"),
+        "golden_passed": (
+            run.get("golden", {}).get("passed")
+            if not run.get("runs")
+            else all(entry.get("golden_passed") for entry in run["runs"])
+        ),
         "environment": run.get("environment", {}),
         "hashes": run.get("hashes", {}),
         "summary": _summary(run),
     }
+    if run.get("runs"):
+        package_info["runs"] = run["runs"]
     files["PACKAGE.json"] = (json.dumps(package_info, indent=2) + "\n").encode("utf-8")
+    guide = (
+        "tinylmArduino — pacote de resultados\r\n"
+        "=======================================\r\n\r\n"
+        "Conteúdo:\r\n"
+        "  report/report.md  -> relatório completo (abra em qualquer editor Markdown)\r\n"
+        "  report/figures/   -> figuras geradas\r\n"
+        "  report/data/      -> dados brutos (CSV/JSON) de cada modelo\r\n"
+        "  report/audit.jsonl, audit.jsonl -> trilha de auditoria das escritas\r\n"
+        "  report/manifest.json, PACKAGE.json -> hashes e metadados\r\n"
+        "  SHA256SUMS        -> hashes de todos os arquivos do pacote\r\n\r\n"
+        "Para verificar a integridade:\r\n"
+        "  tinylm verify --package <este-arquivo.zip>\r\n\r\n"
+        "Execução SIMULADA (quando marcada no relatório) não substitui medições reais.\r\n"
+    )
+    files["LEIA-ME.txt"] = guide.encode("utf-8")
 
     sums = "".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(files.items())
@@ -102,22 +131,36 @@ def build_package(run_manifest: Path, report_dir: Path) -> PackageResult:
 def _expected_hashes(package: dict) -> list[str]:
     """Cross-check against the committed manifests (repo integrity, not the zip)."""
     problems: list[str] = []
-    model = package.get("model")
-    hashes = package.get("hashes") or {}
-
     artifacts_manifest = ARTIFACTS / "manifest.json"
-    if artifacts_manifest.exists() and model:
-        data = json.loads(artifacts_manifest.read_text(encoding="utf-8"))
-        entry = (data.get("models") or {}).get(model, {})
-        expected = (entry.get("model_q.npz") or {}).get("sha256")
-        if expected and hashes.get("model_q") and expected != hashes["model_q"]:
-            problems.append("model_q.npz hash does not match the committed artifacts")
-
+    artifacts_data = (
+        json.loads(artifacts_manifest.read_text(encoding="utf-8"))
+        if artifacts_manifest.exists()
+        else {}
+    )
     dataset_manifest = GENERATED / "manifest.json"
+    dataset_expected = None
     if dataset_manifest.exists():
         data = json.loads(dataset_manifest.read_text(encoding="utf-8"))
-        expected = ((data.get("splits") or {}).get("test") or {}).get("sha256")
-        if expected and hashes.get("dataset") and expected != hashes["dataset"]:
+        dataset_expected = ((data.get("splits") or {}).get("test") or {}).get("sha256")
+
+    entries = package.get("runs") or [
+        {
+            "model": package.get("model"),
+            "hashes": package.get("hashes") or {},
+            "golden_passed": package.get("golden_passed"),
+        }
+    ]
+    for entry in entries:
+        model = entry.get("model")
+        hashes = entry.get("hashes") or (package.get("hashes") or {})
+        if artifacts_data and model:
+            artifact = (artifacts_data.get("models") or {}).get(model, {})
+            expected = (artifact.get("model_q.npz") or {}).get("sha256")
+            if expected and hashes.get("model_q") and expected != hashes["model_q"]:
+                problems.append(
+                    f"model_q.npz hash does not match the committed artifacts ({model})"
+                )
+        if dataset_expected and hashes.get("dataset") and dataset_expected != hashes["dataset"]:
             problems.append("dataset hash does not match data/generated/manifest.json")
     return problems
 

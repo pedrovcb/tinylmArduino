@@ -1,0 +1,98 @@
+{% if simulated %}> **SIMULATED RUN.** This report was produced by the virtual device. Timings are
+> host timings and none of these numbers may feed the paper's tables.
+
+{% endif %}# Combined run report — {{ board }} — suite {{ suite }}
+
+Generated {{ generated_at }} from run `{{ run_id }}` ({{ runs|length }} model(s)).
+
+## 1. Executive summary
+
+| Field | Value |
+|---|---|
+| Run | `{{ run_id }}` |
+| Type | **{{ "SIMULATED" if simulated else "HARDWARE" }}** |
+| Board | `{{ board }}` |
+| Suite | `{{ suite }}` |
+| Models | {{ runs|length }} |
+| Golden tests passed | {{ golden_passed }}/{{ runs|length }} |
+| Overall test exact match | {{ "%.1f"|format(overall_test * 100) if overall_test is not none else "not measured" }} % |
+| Overall OOD exact match | {{ "%.1f"|format(overall_ood * 100) if overall_ood is not none else "not measured" }} % |
+
+## 2. Device and environment
+
+| Field | Value |
+|---|---|
+| Device | {{ device.get('name', 'n/a') }} ({{ device.get('family', 'n/a') }}) |
+| FQBN | {{ device.get('fqbn', 'n/a') }} |
+| Port | {{ device.get('port', 'n/a') }} |
+| Serial (redacted) | {{ device.get('serial_number', 'n/a') }} |
+| Chip signature | {{ device.get('signature', 'n/a') }} |
+| tinylm | {{ environment.tinylm }} |
+| Python | {{ environment.python }} |
+| Platform | {{ environment.platform }} |
+| Commit | `{{ environment.commit or 'unknown' }}` |
+
+## 3. Safety and restore
+
+- Every model run follows backup → build → upload → bench → restore; the restore
+  runs even on failure/Ctrl-C and is audited in `audit.jsonl`.
+- Firmware lint (no EEPROM/NVS, only `LED_BUILTIN` and serial) is enforced before
+  every build; the upload budget is enforced per board.
+- The Uno R3 is compile-only unless explicitly enabled.
+
+## 4. Results per model
+
+| Model | Lang | Golden | Test exact | OOD exact | µs/token (mean) | Peak stack (B) |
+|---|---|---|---|---|---|---|
+{% for r in runs -%}
+| {{ r.model }} | {{ r.lang }} | {{ "PASS" if r.golden_passed else "FAIL" }} ({{ r.golden_mismatches }} div) | {{ "%.1f"|format(r.test * 100) if r.test is not none else "not measured" }} % | {{ "%.1f"|format(r.ood * 100) if r.ood is not none else "not measured" }} % | {{ "%.1f"|format(r.tok_mean) }} | {{ r.peak_stack }} |
+{% endfor %}
+
+### 4b. Language cost
+
+| Model | Vocabulary | Parameters | Flash (compiled weights) |
+|---|---|---|---|
+{% for r in runs -%}
+| {{ r.model }} | {{ r.vocab_size }} | {{ r.params }} | {{ r.flash_bytes }} B |
+{% endfor %}
+
+### 4c. Uno R3 budget (compilation only)
+
+Static analysis only — **not measured on hardware**. Use
+`scripts/build_and_flash.py --board uno_r3 --model <model>` to produce the local
+flash/SRAM line; the report never claims the R3 runs without real measurements.
+
+## 5. Error analysis
+
+{% for r in runs %}
+### {{ r.model }}
+{{ r.error_count }} wrong sentence(s){% if r.error_count > 20 %} (first 20 shown){% endif %}.
+{% if r.errors %}
+| split | text | expected | predicted |
+|---|---|---|---|
+{% for row in r.errors -%}
+| {{ row.split }} | {{ row.text }} | {{ row.target }} | {{ row.predicted }} |
+{% endfor %}
+{% else %}
+No errors in this run.
+{% endif %}
+{% endfor %}
+
+## 6. Anomalies and limitations
+
+- A simulated run is not evidence of on-device behaviour.
+- Metrics not measured are reported as `not measured`, never estimated.
+- Invalid commands emitted: 0 by construction (grammar mask).
+
+## 7. How to reproduce
+
+```bash
+{{ command_run }}
+tinylm report --latest --zip
+tinylm verify --package <zip>
+```
+
+## 8. Appendix
+
+- Raw data per model: `data/<model>/accuracy.csv`, `data/<model>/latency.csv`, `data/<model>/run.json`.
+- Full manifest: `manifest.json`; audit trail: `audit.jsonl`.

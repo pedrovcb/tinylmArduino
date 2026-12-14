@@ -102,6 +102,25 @@ Memory report from the device: `{{ run.memory }}`.
 See `artifacts/{{ run.model }}/headers/budget.json`; the compiler report from the
 build step is stored under `results/build/`.
 
+### 5b. Language cost
+
+| Metric | Value |
+|---|---|
+| Model | {{ run.model }} |
+| Language(s) | {{ run.get('lang', 'en') }} |
+| Vocabulary size | {{ run.get('vocab_size', 'see artifacts') }} |
+| Parameters | {{ run.get('params', 'see artifacts') }} |
+
+Vocabulary and parameter statistics are derived from the model artifact
+(`artifacts/<model>/vocab.json` and `metrics.json`), never typed by hand.
+
+### 5c. Uno R3 budget (compilation only)
+
+Static analysis only — **not measured on hardware**. The Uno R3 is not written
+or benchmarked unless `--enable-r3-hardware` is explicitly passed. Compiler
+flash/SRAM figures are generated locally by `scripts/build_and_flash.py` and
+stored under `results/build/uno_r3/`.
+
 ## 7. Error analysis
 
 {{ error_count }} wrong sentences{% if error_count > 20 %} (first 20 shown){% endif %}.

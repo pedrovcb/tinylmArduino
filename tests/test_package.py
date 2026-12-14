@@ -87,3 +87,96 @@ def test_verify_explains_a_crlf_checkout(tmp_path):
     hint = _line_ending_hint(text, expected)
     assert "CRLF" in hint and "autocrlf" in hint
     assert _line_ending_hint(text, "0" * 64) == ""
+
+
+def test_package_contains_a_readme_guide(tmp_path):
+    run, report = _fake_run(tmp_path)
+    package = build_package(run, report)
+    with zipfile.ZipFile(package.path) as archive:
+        names = archive.namelist()
+        assert "LEIA-ME.txt" in names
+        assert "report/report.md" in names
+        guide = archive.read("LEIA-ME.txt").decode("utf-8")
+    assert "verify --package" in guide
+
+
+def test_combined_report_and_package(tmp_path, monkeypatch):
+    from tinylm.report.build import build_report
+
+    root = tmp_path / "repo"
+    (root / "results" / "raw" / "uno_r4_wifi" / "model-a" / "r1").mkdir(parents=True)
+    (root / "results" / "raw" / "uno_r4_wifi" / "model-b" / "r2").mkdir(parents=True)
+    reports = root / "reports"
+    reports.mkdir()
+    monkeypatch.setattr("tinylm.report.build.RESULTS", root / "results")
+    monkeypatch.setattr("tinylm.report.build.REPORTS", reports)
+    monkeypatch.setattr("tinylm.report.package.ROOT", root)
+    dataset_hash = json.loads((Path("data/generated/manifest.json")).read_text(encoding="utf-8"))[
+        "splits"
+    ]["test"]["sha256"]
+    manifests = []
+    for model, run_id in (("model-a", "r1"), ("model-b", "r2")):
+        run_dir = root / "results" / "raw" / "uno_r4_wifi" / model / run_id
+        (run_dir / "accuracy.csv").write_text(
+            "split,text,target,predicted,correct\ntest,stop,STOP,STOP,True\n", encoding="utf-8"
+        )
+        (run_dir / "latency.csv").write_text(
+            "repetition,text,tokens,total_us,tok_us,peak_stack\n0,stop,1,10,10,100\n",
+            encoding="utf-8",
+        )
+        run = {
+            "run_id": run_id,
+            "simulated": False,
+            "board": "uno_r4_wifi",
+            "model": model,
+            "lang": "en",
+            "suite": "smoke",
+            "environment": {"tinylm": "0.1.0", "commit": "abc"},
+            "device": {"name": "Arduino Uno R4 WiFi", "serial_number": "SN12345678"},
+            "golden": {"passed": True, "mismatches": 0},
+            "accuracy": {"splits": {"test": {"exact_match": 1.0}, "ood": {"exact_match": 1.0}}},
+            "latency": {"tok_us": {"mean": 10.0}, "peak_stack": 100},
+            "hashes": {
+                "model_q": "0" * 64,
+                "headers": "0" * 64,
+                "dataset": dataset_hash,
+            },
+        }
+        path = run_dir / "run.json"
+        path.write_text(json.dumps(run), encoding="utf-8")
+        manifests.append(path)
+    combined_dir = root / "results" / "raw" / "uno_r4_wifi" / "combined" / "c1"
+    combined_dir.mkdir(parents=True)
+    combined = {
+        "run_id": "c1",
+        "combined": True,
+        "simulated": False,
+        "board": "uno_r4_wifi",
+        "model": "multiple",
+        "suite": "smoke",
+        "environment": {"tinylm": "0.1.0", "commit": "abc"},
+        "device": {"name": "Arduino Uno R4 WiFi", "serial_number": "SN12345678"},
+        "runs": [
+            {
+                "model": m.parent.parent.name,
+                "manifest": str(m),
+                "data_dir": m.parent.name,
+                "lang": "en",
+                "golden_passed": True,
+                "hashes": {
+                    "model_q": "0" * 64,
+                    "headers": "0" * 64,
+                    "dataset": dataset_hash,
+                },
+            }
+            for m in manifests
+        ],
+    }
+    combined_path = combined_dir / "run.json"
+    combined_path.write_text(json.dumps(combined), encoding="utf-8")
+    report_dir = build_report(run_manifest=combined_path)
+    text = (report_dir / "report.md").read_text(encoding="utf-8")
+    assert "Combined run report" in text
+    assert "model-a" in text and "model-b" in text
+    package = build_package(combined_path, report_dir)
+    assert verify_package(package.path) == []
