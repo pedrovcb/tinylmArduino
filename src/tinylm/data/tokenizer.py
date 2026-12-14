@@ -18,7 +18,7 @@ from pathlib import Path
 
 from ..config import Task
 
-_WORD_RE = re.compile(r"[a-z]+|\d+")
+_WORD_RE = re.compile(r"[^\W\d_]+|\d+", re.UNICODE)
 
 _ONES = {
     "zero": 0,
@@ -53,40 +53,133 @@ _ONES = {
 _HUNDRED = "hundred"
 _NUMBER_WORDS = set(_ONES) | {_HUNDRED}
 
+# Brazilian Portuguese spelled numbers (0..999 + "cem"/"cento").
+_PT_ONES = {
+    "zero": 0,
+    "um": 1,
+    "uma": 1,
+    "dois": 2,
+    "duas": 2,
+    "tres": 3,
+    "quatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "sete": 7,
+    "oito": 8,
+    "nove": 9,
+    "dez": 10,
+    "onze": 11,
+    "doze": 12,
+    "treze": 13,
+    "quatorze": 14,
+    "catorze": 14,
+    "quinze": 15,
+    "dezesseis": 16,
+    "dezessete": 17,
+    "dezoito": 18,
+    "dezenove": 19,
+}
+_PT_TENS = {
+    "vinte": 20,
+    "trinta": 30,
+    "quarenta": 40,
+    "cinquenta": 50,
+    "sessenta": 60,
+    "setenta": 70,
+    "oitenta": 80,
+    "noventa": 90,
+}
+_PT_HUNDREDS = {
+    "cem": 100,
+    "cento": 100,
+    "duzentos": 200,
+    "duzentas": 200,
+    "trezentos": 300,
+    "trezentas": 300,
+    "quatrocentos": 400,
+    "quatrocentas": 400,
+    "quinhentos": 500,
+    "quinhentas": 500,
+    "seiscentos": 600,
+    "seiscentas": 600,
+    "setecentos": 700,
+    "setecentas": 700,
+    "oitocentos": 800,
+    "oitocentas": 800,
+    "novecentos": 900,
+    "novecentas": 900,
+}
+_PT_NUMBER_WORDS = set(_PT_ONES) | set(_PT_TENS) | set(_PT_HUNDREDS) | {"cem"}
+
+
+def _plain(token: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", token)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
 
 def _is_number_token(token: str) -> bool:
-    return token.isdigit() or token in _NUMBER_WORDS
+    plain = _plain(token)
+    return token.isdigit() or plain in _NUMBER_WORDS or plain in _PT_NUMBER_WORDS
 
 
-def normalize_text(text: str) -> str:
-    """NFKC, lowercase, spelled numbers to digits, punctuation removed."""
+def _strip_diacritics(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+def normalize_text(text: str, *, strip_diacritics: bool = True) -> str:
+    """NFKC/NFKD, lowercase, optional diacritic removal, spelled numbers -> digits.
+
+    Supports both English and Brazilian Portuguese spelled numbers so the same
+    tokenizer serves the `en`, `pt-br` and shared bilingual vocabularies.
+    """
     text = unicodedata.normalize("NFKC", text).lower()
+    if strip_diacritics:
+        text = _strip_diacritics(text)
     raw = _WORD_RE.findall(text)
     out: list[str] = []
     i = 0
     while i < len(raw):
         token = raw[i]
+        plain_token = _plain(token)
+        if plain_token == "cento" and i > 0 and _plain(raw[i - 1]) == "por":
+            out.append(token)
+            i += 1
+            continue
         if not _is_number_token(token):
             out.append(token)
             i += 1
             continue
-        # Accumulate a number-word run ("one hundred twenty" -> 120).
+        # Accumulate a number-word run ("one hundred twenty" -> 120,
+        # "cento e vinte" -> 120).
         value = 0
         current = 0
         consumed = 0
         while i + consumed < len(raw):
             tok = raw[i + consumed]
-            if tok == "and" and current >= 100 and i + consumed + 1 < len(raw):
+            plain = _plain(tok)
+            if plain == "and" and current >= 100 and i + consumed + 1 < len(raw):
                 nxt = raw[i + consumed + 1]
                 if _is_number_token(nxt):
                     consumed += 1
                     continue
+            if plain == "e" and current > 0 and i + consumed + 1 < len(raw):
+                nxt = _plain(raw[i + consumed + 1])
+                if nxt in _PT_NUMBER_WORDS:
+                    consumed += 1
+                    continue
             if tok.isdigit():
                 current += int(tok)
-            elif tok == _HUNDRED:
+            elif plain == _HUNDRED:
                 current = (current or 1) * 100
-            elif tok in _ONES:
-                current += _ONES[tok]
+            elif plain in _ONES:
+                current += _ONES[plain]
+            elif plain in _PT_HUNDREDS:
+                current += _PT_HUNDREDS[plain]
+            elif plain in _PT_TENS:
+                current += _PT_TENS[plain]
+            elif plain in _PT_ONES:
+                current += _PT_ONES[plain]
             else:
                 break
             consumed += 1
@@ -100,9 +193,9 @@ def normalize_text(text: str) -> str:
     return " ".join(out)
 
 
-def tokenize(text: str) -> list[str]:
+def tokenize(text: str, *, strip_diacritics: bool = True) -> list[str]:
     """Normalized word list, e.g. "Go forward thirty cm!" -> [go, forward, 30, cm]."""
-    normalized = normalize_text(text)
+    normalized = normalize_text(text, strip_diacritics=strip_diacritics)
     return normalized.split() if normalized else []
 
 

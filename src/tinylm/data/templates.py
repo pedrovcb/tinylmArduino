@@ -71,6 +71,7 @@ class Template:
     fixed_phrases: list[dict[str, Any]] = field(default_factory=list)
     number_style: str = "mixed"  # digits | words | mixed
     language: str = "en"
+    frame_id: str | None = None
     source: Path | None = None
 
     def grid_values(self, task: Task) -> list[int]:
@@ -105,29 +106,41 @@ class Template:
         return out
 
 
-def load_templates(path: str | Path, language: str | None = None) -> list[Template]:
-    path = Path(path)
+def _load_template_file(path: Path, language: str | None) -> list[Template]:
     raw = load_yaml(path)
     lang = language or raw.get("language", "en")
     templates: list[Template] = []
-    seen: set[str] = set()
     for entry in raw["templates"]:
-        template = Template(
-            id=entry["id"],
-            intent=entry["intent"],
-            split=entry.get("split", "train"),
-            phrases=list(entry.get("phrases", [])),
-            arg=entry.get("arg"),
-            values=entry.get("values"),
-            fixed_phrases=list(entry.get("fixed_phrases", [])),
-            number_style=entry.get("number_style", "mixed"),
-            language=entry.get("language", lang),
-            source=path,
+        templates.append(
+            Template(
+                id=entry["id"],
+                intent=entry["intent"],
+                split=entry.get("split", "train"),
+                phrases=list(entry.get("phrases", [])),
+                arg=entry.get("arg"),
+                values=entry.get("values"),
+                fixed_phrases=list(entry.get("fixed_phrases", [])),
+                number_style=entry.get("number_style", "mixed"),
+                language=entry.get("language", lang),
+                frame_id=entry.get("frame_id"),
+                source=path,
+            )
         )
-        if template.id in seen:
-            raise ValueError(f"duplicate template id {template.id!r} in {path}")
-        seen.add(template.id)
-        templates.append(template)
+    return templates
+
+
+def load_templates(path: str | Path, language: str | None = None) -> list[Template]:
+    """Load templates from a YAML file or a directory of YAML files (sorted)."""
+    path = Path(path)
+    files = sorted(path.glob("*.yaml")) if path.is_dir() else [path]
+    templates: list[Template] = []
+    seen: set[str] = set()
+    for file in files:
+        for template in _load_template_file(file, language):
+            if template.id in seen:
+                raise ValueError(f"duplicate template id {template.id!r} in {file}")
+            seen.add(template.id)
+            templates.append(template)
     return templates
 
 

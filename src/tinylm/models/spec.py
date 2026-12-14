@@ -19,6 +19,7 @@ class ModelSpec:
     n_heads: int = 2
     d_ff: int = 0  # 0 -> 4 * d_model
     ctx: int = 12
+    lang: str = "en"  # en | pt-br | bi
     bits: int = 8  # 8 or 4
     quant: str = "ptq"  # ptq | qat
     seed: int = 0

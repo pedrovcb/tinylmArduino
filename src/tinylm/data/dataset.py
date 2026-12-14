@@ -24,6 +24,7 @@ class Row:
     template_id: str
     split: str
     language: str
+    frame_id: str = ""
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
@@ -88,6 +89,7 @@ def generate(
                 template_id=template.id,
                 split=template.split,
                 language=template.language,
+                frame_id=template.frame_id or template.id,
             )
             key = (tuple(row.tokens), tuple(row.target))
             by_split[template.split].setdefault(key, row)
@@ -103,6 +105,7 @@ def generate(
                             template_id=template.id,
                             split=template.split,
                             language=template.language,
+                            frame_id=template.frame_id or template.id,
                         )
                         by_split[template.split].setdefault(
                             (tuple(noisy_tokens), tuple(target)), noisy_row
