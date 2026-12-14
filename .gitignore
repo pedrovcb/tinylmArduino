@@ -38,8 +38,10 @@ audit.jsonl
 # Device backups: never publish a board owner's firmware
 backups/
 
-# Raw results from simulated runs only; hardware runs are committed on purpose
-results/raw/sim/
+# All run results, generated reports, packages and local backups stay local.
+# The repository ships the test pipeline and pre-trained artifacts only.
+results/*
+!results/README.md
 
 # OS / editor noise
 .DS_Store
