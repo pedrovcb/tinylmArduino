@@ -61,6 +61,10 @@ jobs:
         run: |
           source .tools/env.sh
           python scripts/build_and_flash.py --board uno_r4_minima --model lm-r4-8b-d48-l2
+      - name: compile the R3 baseline (B1, the one that fits)
+        run: |
+          source .tools/env.sh
+          python scripts/build_and_flash.py --board uno_r3 --model mlp-r3-8b-d16
       - name: 'compile the R3 sketch (expected to fail: the SRAM limit is a reported result)'
         continue-on-error: true
         run: |
