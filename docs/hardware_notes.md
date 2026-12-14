@@ -84,13 +84,17 @@ stored in `results/build/<board>/<model>/build.json` with
 "board_attached": false
 ```
 
-and the raw compiler lines, so the provenance travels with the numbers.
+and the raw compiler lines, so the provenance travels with the numbers. Every
+build runs `arduino-cli compile --clean`: the CLI cache is keyed by sketch + FQBN,
+not by the generated headers, so without it a second model would silently reuse
+the first model's objects.
 
 | Model | Board | Flash used / max | SRAM used / max | Result |
 |---|---|---|---|---|
 | `mlp-r3-8b-d16` | Uno R3 | 21 796 / 32 256 B (68 %) | 1 307 / 2 048 B (64 %), 741 B left for the stack | **links** |
 | `lm-r3-8b-d16-l1` | Uno R3 | 19 144 B before linking | 2 573 / 2 048 B (125 %) | **does not link**: `data section exceeds available space` |
-| `lm-r4-8b-d48-l2` | Uno R4 | 124 156 / 262 144 B (47 %) | 10 136 / 32 768 B (31 %) | **links** |
+| `lm-r4-8b-d48-l2` | Uno R4 Minima | 124 156 / 262 144 B (47 %) | 10 136 / 32 768 B (31 %) | **links** |
+| `lm-r4-8b-d48-l2` | Uno R4 WiFi | 136 996 / 262 144 B (52 %) | 12 936 / 32 768 B (39 %) | **links** |
 | `lm-r4-8b-d64-l3` | Uno R4 | 227 332 / 262 144 B (87 %) | 12 056 / 32 768 B (37 %) | **links** |
 | `lm-r4-4b-d48-l2` | Uno R4 | 85 684 / 262 144 B (33 %) | 10 136 / 32 768 B (31 %) | **links** |
 

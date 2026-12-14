@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -49,6 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     from tinylm.device import CommandPlan, check_allowed
     from tinylm.paths import RESULTS
     from tinylm.paths import ROOT as ROOT_PATH
+    from tinylm.toolchain import cli_prefix, subprocess_env
 
     board = load_board(args.board)
     candidates = [
@@ -73,17 +75,20 @@ def main(argv: list[str] | None = None) -> int:
     out_dir = RESULTS / "build" / board.id / args.model
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    flags = f"-I{headers}"  # the kernel headers come from the library
+    prefix = (
+        [args.arduino_cli]
+        if args.arduino_cli != "arduino-cli"
+        else (cli_prefix() or ["arduino-cli"])
+    )
     compile_plan = CommandPlan(
         [
-            args.arduino_cli,
+            *prefix,
             "compile",
+            # arduino-cli caches by sketch + FQBN, not by our header path: without
+            # --clean a second model would silently reuse the first model's objects.
+            "--clean",
             "--fqbn",
             board.fqbn,
-            "--build-property",
-            f"compiler.cpp.extra_flags={flags}",
-            "--build-property",
-            f"compiler.c.extra_flags={flags}",
             "--library",
             str(ROOT_PATH / "firmware" / "common"),
             "--output-dir",
@@ -98,7 +103,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[dry-run] {compile_plan.as_text()}")
         return 0
 
-    result = subprocess.run(compile_plan.argv, capture_output=True, text=True, timeout=900)
+    # The generated model headers are passed through CPATH: it is an environment
+    # variable, so paths with spaces (common on Windows) need no shell quoting.
+    env = subprocess_env()
+    env["CPATH"] = str(headers) + (os.pathsep + env["CPATH"] if env.get("CPATH") else "")
+    result = subprocess.run(compile_plan.argv, capture_output=True, text=True, timeout=900, env=env)
     report = {
         "board": board.id,
         "fqbn": board.fqbn,
