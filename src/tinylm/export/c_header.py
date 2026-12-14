@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from ..grammar import Grammar
-from ..quant.quantize import QuantizedModel
+from ..quant.model import QuantizedModel
 
 KIND_CODES = {"transformer": 0, "mlp": 1}
 

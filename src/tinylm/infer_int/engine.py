@@ -13,7 +13,7 @@ from typing import Protocol
 
 import numpy as np
 
-from ..quant.quantize import QuantizedModel
+from ..quant.model import QuantizedModel
 from . import ops
 
 

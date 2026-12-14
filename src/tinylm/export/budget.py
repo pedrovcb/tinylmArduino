@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 from ..boards import Board
-from ..quant.quantize import QuantizedModel
+from ..quant.model import QuantizedModel
 
 
 class BudgetError(RuntimeError):

@@ -10,7 +10,7 @@ import numpy as np
 
 from tinylm.infer_int import ops
 from tinylm.infer_int.engine import IntEngine
-from tinylm.quant.quantize import QuantizedModel, requant_params
+from tinylm.quant.model import QuantizedModel, requant_params
 
 
 class FakeVocab:

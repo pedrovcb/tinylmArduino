@@ -1,13 +1,23 @@
-"""Post-training quantization (int8 / int4) shared by export and the reference.
+"""Post-training quantization.
 
-Everything the firmware needs is decided here and stored as integers, so the
-NumPy reference (`tinylm.infer_int`) and the C kernel run the exact same
-arithmetic: per-tensor weight scales, int32 biases, and one 15-bit multiplier
-plus shift per linear layer.
+`tinylm.quant.model` (container + integer helpers) is importable without PyTorch;
+`tinylm.quant.quantize` needs the [train] extra.
 """
 
 from __future__ import annotations
 
-from .quantize import QuantizedModel, quantize_model
+from .model import (
+    EXP_LUT_DIVISOR,
+    MAX_SHIFT,
+    QuantizedModel,
+    exp_lut,
+    requant_params,
+)
 
-__all__ = ["QuantizedModel", "quantize_model"]
+__all__ = [
+    "EXP_LUT_DIVISOR",
+    "MAX_SHIFT",
+    "QuantizedModel",
+    "exp_lut",
+    "requant_params",
+]

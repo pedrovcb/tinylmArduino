@@ -74,7 +74,7 @@ def _golden_rows(limit: int = 12) -> list[dict]:
 
 
 def test_c_kernel_matches_the_integer_reference(tmp_path):
-    from tinylm.quant.quantize import QuantizedModel
+    from tinylm.quant.model import QuantizedModel
 
     artifact = _first_artifact()
     model_path = artifact if artifact else _tiny_model(tmp_path)
@@ -132,7 +132,7 @@ def test_c_kernel_matches_the_integer_reference(tmp_path):
 
 def test_headers_are_deterministic(tmp_path):
     from tinylm.export.c_header import config_header, data_header
-    from tinylm.quant.quantize import QuantizedModel
+    from tinylm.quant.model import QuantizedModel
 
     artifact = _first_artifact()
     model_path = artifact if artifact else _tiny_model(tmp_path)

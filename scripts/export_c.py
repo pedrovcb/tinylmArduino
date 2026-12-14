@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     from tinylm.export.c_header import write_headers
     from tinylm.grammar import Grammar
     from tinylm.models.spec import load_model_spec
-    from tinylm.quant.quantize import QuantizedModel
+    from tinylm.quant.model import QuantizedModel
     from tinylm.train.loop import load_dataset
 
     spec = load_model_spec(args.model)
