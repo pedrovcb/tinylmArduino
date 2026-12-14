@@ -176,7 +176,7 @@ static void embed(const uint8_t *ids, uint8_t len)
 }
 
 /* ------------------------------------------------------------- transformer */
-
+#if TINYLM_KIND == 0
 static void attention_layer(const tinylm_layer_t *layer, uint8_t len)
 {
     for (uint8_t t = 0; t < len; t++) {
@@ -256,6 +256,7 @@ static void attention_layer(const tinylm_layer_t *layer, uint8_t len)
     }
     residual_norm(buf_h, buf_x, layer->post2, layer->res_mult, layer->res_shift, len);
 }
+#endif /* transformer-only */
 
 void tl_forward(const uint8_t *ids, uint8_t len)
 {

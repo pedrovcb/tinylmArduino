@@ -113,10 +113,13 @@ tinylmArduino/
 │   └── make_report.py           # tabelas LaTeX e figuras para o artigo
 │
 ├── firmware/
-│   ├── common/                  # núcleo de inferência em C/C++ (portável entre AVR e ARM)
-│   │   ├── tinylm_infer.h/.c    # matmul int8, requantização, LUTs, atenção/GRU, decodificação gulosa
-│   │   ├── grammar_mask.h/.c    # máscara gramatical em C
-│   │   └── tinylm_config.h      # tipos e macros de portabilidade (PROGMEM no AVR, const no ARM)
+│   ├── common/                  # núcleo de inferência em C/C++ (biblioteca Arduino, AVR + ARM)
+│   │   ├── library.properties   # faz o arduino-cli compilar e ligar o núcleo
+│   │   └── src/
+│   │       ├── tinylm_infer.h/.c    # matmul int8, requantização, LUTs, atenção, decodificação gulosa
+│   │       ├── grammar_mask.h/.c    # máscara gramatical em C
+│   │       ├── tinylm_protocol.h    # protocolo serial compartilhado pelos sketches
+│   │       └── tinylm_config.h      # tipos e macros de portabilidade (PROGMEM no AVR, const no ARM)
 │   ├── generated/               # saída de export_c.py (NÃO editar à mão; ignorado pelo git ou com hash)
 │   ├── sketch_r3/               # sketch Arduino do R3 (inclui common + generated/<model>)
 │   ├── sketch_r4/               # sketch Arduino do R4

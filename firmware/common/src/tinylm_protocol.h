@@ -10,20 +10,24 @@
 #define TINYLM_PROTOCOL_H
 
 #include <Arduino.h>
+#include <string.h>
 
 #include "model_config.h"
 #include "tinylm_infer.h"
+
+#if defined(__AVR__)
+/* Provided by avr-libc: first byte of the heap, used for the free-RAM probe. */
+extern "C" char __heap_start;
+#endif
 
 class TinylmProtocol {
 public:
     explicit TinylmProtocol(Stream &serial) : serial_(serial) {}
 
-    void begin(unsigned long baud)
+    /* The sketch owns the port setup: `Serial.begin(115200)` differs between the
+     * AVR UART and the Renesas USB CDC, so the protocol only deals with Stream. */
+    void reset()
     {
-        serial_.begin(baud);
-        while (!serial_ && millis() < 3000) {
-            /* some boards need a moment for the USB CDC endpoint */
-        }
         len_ = 0;
     }
 

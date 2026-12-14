@@ -91,7 +91,7 @@ firmware_lint:
     - "\\banalogWrite\\s*\\("
     - "\\btone\\s*\\("
   pin_api_allowlist_token: "LED_BUILTIN"
-  scanned_globs: ["firmware/common/*.c", "firmware/common/*.h", "firmware/sketch_*/*.ino", "firmware/sketch_*/*.h", "firmware/sketch_*/*.c"]
+  scanned_globs: ["firmware/common/src/*.c", "firmware/common/src/*.h", "firmware/sketch_*/*.ino", "firmware/sketch_*/*.h", "firmware/sketch_*/*.c"]
 
 preflight:
   questions:

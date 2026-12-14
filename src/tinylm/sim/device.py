@@ -29,8 +29,8 @@ def build_device(headers_dir: str | Path, binary: str | Path | None = None) -> P
     binary.parent.mkdir(parents=True, exist_ok=True)
     sources = [
         FIRMWARE / "sim" / "main.c",
-        FIRMWARE / "common" / "tinylm_infer.c",
-        FIRMWARE / "common" / "grammar_mask.c",
+        FIRMWARE / "common" / "src" / "tinylm_infer.c",
+        FIRMWARE / "common" / "src" / "grammar_mask.c",
     ]
     for source in sources:
         if not source.exists():
@@ -45,7 +45,7 @@ def build_device(headers_dir: str | Path, binary: str | Path | None = None) -> P
         "-Wextra",
         "-Werror",
         "-I",
-        str(FIRMWARE / "common"),
+        str(FIRMWARE / "common" / "src"),
         "-I",
         str(headers_dir),
         *[str(source) for source in sources],

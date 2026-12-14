@@ -37,6 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--upload", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--arduino-cli", default="arduino-cli")
+    parser.add_argument(
+        "--headers",
+        default=None,
+        help="directory with model_config.h/model_data.h "
+        "(default: firmware/generated/<model>, then artifacts/<model>/headers)",
+    )
     args = parser.parse_args(argv)
 
     from tinylm.boards import load_board
@@ -45,17 +51,29 @@ def main(argv: list[str] | None = None) -> int:
     from tinylm.paths import ROOT as ROOT_PATH
 
     board = load_board(args.board)
-    headers = ROOT_PATH / "firmware" / "generated" / args.model
-    common = ROOT_PATH / "firmware" / "common"
-    if not (headers / "model_config.h").exists():
-        print(f"missing headers in {headers}; run scripts/export_c.py first", file=sys.stderr)
+    candidates = [
+        Path(args.headers).resolve() if args.headers else None,
+        ROOT_PATH / "firmware" / "generated" / args.model,
+        ROOT_PATH / "artifacts" / args.model / "headers",
+    ]
+    headers = next(
+        (path for path in candidates if path and (path / "model_config.h").exists()), None
+    )
+    if headers is None:
+        print(
+            "missing headers for "
+            f"{args.model}; looked in: "
+            + ", ".join(str(path) for path in candidates if path)
+            + ". Run scripts/export_c.py (or use the committed artifacts/).",
+            file=sys.stderr,
+        )
         return 2
     sketch = sketch_for(board)
     build_dir = ROOT_PATH / "build" / board.id / args.model
     out_dir = RESULTS / "build" / board.id / args.model
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    flags = f"-I{common} -I{headers}"
+    flags = f"-I{headers}"  # the kernel headers come from the library
     compile_plan = CommandPlan(
         [
             args.arduino_cli,
@@ -66,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
             f"compiler.cpp.extra_flags={flags}",
             "--build-property",
             f"compiler.c.extra_flags={flags}",
+            "--library",
+            str(ROOT_PATH / "firmware" / "common"),
             "--output-dir",
             str(build_dir),
             str(sketch),

@@ -89,8 +89,8 @@ def test_c_kernel_matches_the_integer_reference(tmp_path):
     binary = tmp_path / "golden"
     sources = [
         str(ROOT / "tests" / "host" / "golden_main.c"),
-        str(ROOT / "firmware" / "common" / "tinylm_infer.c"),
-        str(ROOT / "firmware" / "common" / "grammar_mask.c"),
+        str(ROOT / "firmware" / "common" / "src" / "tinylm_infer.c"),
+        str(ROOT / "firmware" / "common" / "src" / "grammar_mask.c"),
     ]
     subprocess.run(
         [
@@ -101,7 +101,7 @@ def test_c_kernel_matches_the_integer_reference(tmp_path):
             "-Wextra",
             "-Werror",
             "-I",
-            str(ROOT / "firmware" / "common"),
+            str(ROOT / "firmware" / "common" / "src"),
             "-I",
             str(tmp_path / "fw"),
             *sources,
