@@ -1,13 +1,18 @@
-# Pinned runtime for the [bench] workflow: enough to compile firmware, run the
+# Compatible ranges for the [bench] workflow: enough to compile firmware, run the
 # benchmark against a board (or the simulator) and generate the reports.
 # No PyTorch here on purpose: machines that only test boards use this file.
-numpy==2.5.5
-pandas==3.1.2
-matplotlib==3.11.2
-pyserial==3.5
-Jinja2==3.1.6
-PyYAML==6.0.4
+#
+# This is the portable fallback. `requirements.lock` holds the exact, hash-pinned
+# environment (CPython 3.12 on Linux x86_64) that setup.sh installs first; here we
+# keep ranges so Python 3.10/3.11 and other platforms can resolve compatible
+# wheels (e.g. numpy 2.5 requires Python >= 3.12).
+numpy>=1.26,<3
+pandas>=2.1,<4
+matplotlib>=3.8,<4
+pyserial>=3.5,<4
+Jinja2>=3.1,<4
+PyYAML>=6.0,<7
 
 # Development / verification tooling
-pytest==9.2.0
-ruff==0.17.7
+pytest>=8,<10
+ruff>=0.9,<1
