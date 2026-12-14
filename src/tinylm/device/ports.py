@@ -28,18 +28,30 @@ def normalize(value) -> str:
 
 
 def port_accessible(device: str | None) -> bool:
-    """True when the current user may open the serial device.
+    """True when the device exists and the current user can open it.
 
-    ``os.access`` honours Unix group membership and POSIX ACLs, so it catches
-    the ``uucp``/``dialout`` case before the first upload instead of after it.
-    Windows COM ports are not filesystem paths; let ``Serial`` report the real
-    error there.
+    Order matters: a device that is not enumerated by the OS does not exist
+    (wrong cable, missing driver, port number changed), so it must fail before
+    any permission check. On POSIX ``os.access`` then honours group membership
+    and ACLs, catching the ``uucp``/``dialout`` case before the first upload.
+    Windows COM ports are not filesystem paths, so there the only honest test is
+    opening the port (which also detects "another program is using it").
     """
     if not device:
         return False
-    if os.name == "nt":
+    known = {port.device for port in _list_ports()}
+    if device not in known:
+        return False
+    if os.name != "nt":
+        return os.access(device, os.R_OK | os.W_OK)
+    try:
+        import serial
+
+        handle = serial.Serial(device, timeout=0, write_timeout=0)
+        handle.close()
         return True
-    return os.access(device, os.R_OK | os.W_OK)
+    except Exception:
+        return False
 
 
 def usb_serial_ports() -> list[dict]:

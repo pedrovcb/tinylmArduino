@@ -124,3 +124,20 @@ def test_upload_budget_blocks(tmp_path):
         allow_more_uploads=True,
     )
     assert allowed.ok
+
+
+def test_port_accessible_rejects_an_unknown_device(monkeypatch):
+    """Neither a missing path (Linux) nor a made-up COM port (Windows) may pass."""
+    from tinylm.device import ports
+
+    monkeypatch.setattr(ports, "_list_ports", lambda: [])
+    assert ports.port_accessible("/dev/ttyACM0") is False
+    assert ports.port_accessible("COM99") is False
+
+
+def test_port_accessible_requires_membership_even_with_permissive_access(monkeypatch):
+    from tinylm.device import ports
+
+    monkeypatch.setattr(ports, "_list_ports", lambda: [])
+    monkeypatch.setattr(ports.os, "access", lambda *a, **k: True)
+    assert ports.port_accessible("/dev/ttyACM0") is False
