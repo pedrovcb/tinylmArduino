@@ -57,16 +57,41 @@ jobs:
           pip install -e . --no-deps
       - name: install pinned arduino-cli and cores (our lock, not a third-party action)
         run: PYTHON=python ./setup.sh --tools-only
-      - name: compile the R4 sketch (flash/SRAM report, no upload)
-        run: |
-          source .tools/env.sh
-          python scripts/build_and_flash.py --board uno_r4_minima --model lm-r4-8b-d48-l2
+      - name: compile the R4 Minima sketch (flash/SRAM report, no upload)
+        run: python scripts/build_and_flash.py --board uno_r4_minima --model lm-r4-8b-d48-l2
+      - name: compile the R4 WiFi sketch (the board the reviewer uses)
+        run: python scripts/build_and_flash.py --board uno_r4_wifi --model lm-r4-8b-d48-l2
       - name: compile the R3 baseline (B1, the one that fits)
-        run: |
-          source .tools/env.sh
-          python scripts/build_and_flash.py --board uno_r3 --model mlp-r3-8b-d16
+        run: python scripts/build_and_flash.py --board uno_r3 --model mlp-r3-8b-d16
       - name: 'compile the R3 sketch (expected to fail: the SRAM limit is a reported result)'
         continue-on-error: true
+        run: python scripts/build_and_flash.py --board uno_r3 --model lm-r3-8b-d16-l1
+
+  windows:
+    runs-on: windows-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: isolated setup (venv + pinned arduino-cli + cores)
+        shell: pwsh
+        run: .\setup.ps1
+      - name: pytest (no board, no training)
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe -m pytest -q
+      - name: guided run on the virtual device
+        shell: pwsh
+        run: .\.venv\Scripts\tinylm.exe run --board sim --suite smoke --no-report
+      - name: report + shareable package
+        shell: pwsh
+        run: .\.venv\Scripts\tinylm.exe report --latest --zip
+      - name: verify the package we would ask someone to send
+        shell: pwsh
         run: |
-          source .tools/env.sh
-          python scripts/build_and_flash.py --board uno_r3 --model lm-r3-8b-d16-l1
+          $zip = (Get-ChildItem dist\*.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+          .\.venv\Scripts\tinylm.exe verify --package $zip
+      - name: compile the R4 WiFi sketch on Windows
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe scripts\build_and_flash.py --board uno_r4_wifi --model lm-r4-8b-d48-l2

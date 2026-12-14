@@ -1,76 +1,153 @@
 # One-command isolated setup for Windows: local .venv + pinned arduino-cli + cores.
 # Nothing global, no admin required, the Arduino IDE is untouched.
+#
+#   .\setup.ps1                  # venv + Python deps + arduino-cli + cores
+#   .\setup.ps1 -ToolsOnly       # only the pinned arduino-cli + cores (needs PyYAML)
+#   .\setup.ps1 -SkipToolchain   # only the venv and Python deps
+#
+# If Windows blocks the script:
+#   powershell -ExecutionPolicy Bypass -File .\setup.ps1
+param(
+    [switch]$ToolsOnly,
+    [switch]$SkipToolchain
+)
+
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $Root
 
-$Python = if ($env:PYTHON) { $env:PYTHON } else { "python" }
+function Say($message) { Write-Host "==> $message" -ForegroundColor Cyan }
+function Fail($message) { Write-Host "error: $message" -ForegroundColor Red; exit 1 }
+
 $Venv = Join-Path $Root ".venv"
 $Tools = Join-Path $Root ".tools\arduino"
+$ToolsExe = Join-Path $Tools "arduino-cli.exe"
+$Cfg = Join-Path $Tools "arduino-cli.yaml"
 
-Write-Host "==> checking Python"
-& $Python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"
-if ($LASTEXITCODE -ne 0) { throw "Python 3.10+ is required" }
-
-if (-not (Test-Path $Venv)) {
-    Write-Host "==> creating .venv"
-    & $Python -m venv $Venv
+# ---------------------------------------------------------------- Python
+function Find-Python {
+    if ($env:PYTHON) { return $env:PYTHON }
+    if (Get-Command py -ErrorAction SilentlyContinue) { return "py" }
+    if (Get-Command python -ErrorAction SilentlyContinue) { return "python" }
+    Fail "Python 3.10+ not found. Install it from python.org and tick 'Add python.exe to PATH'."
 }
-$Py = Join-Path $Venv "Scripts\python.exe"
 
-Write-Host "==> installing Python dependencies (bench extra, no PyTorch)"
-& $Py -m pip install --upgrade pip | Out-Null
-& $Py -m pip install -r requirements.txt
-& $Py -m pip install -e . --no-deps
+if (-not $ToolsOnly) {
+    $python = Find-Python
+    Say "using Python: $python"
+    $versionArgs = if ($python -eq "py") { @("-3", "-c", "import sys; print(sys.version)") } else { @("-c", "import sys; print(sys.version)") }
+    & $python @versionArgs
+    if ($LASTEXITCODE -ne 0) { Fail "Python 3.10+ is required (py -3 or python)." }
 
+    if (-not (Test-Path $Venv)) {
+        Say "creating .venv"
+        if ($python -eq "py") { & py -3 -m venv $Venv } else { & python -m venv $Venv }
+    }
+    $py = Join-Path $Venv "Scripts\python.exe"
+    Say "installing Python dependencies (bench extra, no PyTorch)"
+    & $py -m pip install --upgrade pip | Out-Null
+    & $py -m pip install --require-hashes -r requirements.lock 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        Say "lock hashes do not apply to this machine; falling back to requirements.txt"
+        & $py -m pip install -r requirements.txt
+        if ($LASTEXITCODE -ne 0) { Fail "pip install failed" }
+    }
+    & $py -m pip install -e . --no-deps
+    if ($LASTEXITCODE -ne 0) { Fail "editable install failed" }
+} else {
+    $py = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python" }
+    & $py -c "import yaml" 2>$null
+    if ($LASTEXITCODE -ne 0) { Fail "-ToolsOnly needs PyYAML: $py -m pip install pyyaml" }
+    Say "tools-only mode: skipping .venv and Python dependencies"
+}
+
+if ($SkipToolchain) {
+    Say "done (toolchain skipped). Activate with: .\.venv\Scripts\Activate.ps1"
+    exit 0
+}
+
+# ------------------------------------------------------------ arduino-cli
 New-Item -ItemType Directory -Force -Path $Tools | Out-Null
 
-$info = & $Py -c @"
-import yaml
+$info = & $py -c @"
+import platform, sys, yaml
 data = yaml.safe_load(open('config/toolchain.lock.yaml'))
 asset = data['arduino_cli']['assets']['windows_amd64']
 print(data['arduino_cli']['version'])
 print(asset['archive'])
 print(asset['sha256'])
 "@
-$Version, $Asset, $Sha = $info
+if ($LASTEXITCODE -ne 0) { Fail "could not read config/toolchain.lock.yaml" }
+$Version = $info[0].Trim()
+$Asset = $info[1].Trim()
+$Sha = $info[2].Trim()
+if (-not $Version) { Fail "could not read the pinned arduino-cli version" }
 
-$Cli = Join-Path $Tools "arduino-cli.exe"
-if (-not (Test-Path $Cli)) {
-    Write-Host "==> downloading arduino-cli $Version"
-    $Url = "https://github.com/arduino/arduino-cli/releases/download/v$Version/$Asset"
-    $Zip = Join-Path $env:TEMP $Asset
-    Invoke-WebRequest -Uri $Url -OutFile $Zip
-    $hash = (Get-FileHash -Algorithm SHA256 $Zip).Hash.ToLower()
-    if ($hash -ne $Sha) { throw "sha256 mismatch for $Asset" }
-    Expand-Archive -Path $Zip -DestinationPath $Tools -Force
-    Remove-Item $Zip
+if (Test-Path $ToolsExe) {
+    $installed = (& $ToolsExe version) -join " "
+    if ($installed -match [regex]::Escape($Version)) {
+        Say "arduino-cli $Version already installed"
+    } else {
+        Remove-Item $ToolsExe -Force
+    }
 }
 
-$Cfg = Join-Path $Tools "arduino-cli.yaml"
+if (-not (Test-Path $ToolsExe)) {
+    Say "downloading arduino-cli $Version ($Asset)"
+    $Url = "https://github.com/arduino/arduino-cli/releases/download/v$Version/$Asset"
+    $Zip = Join-Path $env:TEMP $Asset
+    Invoke-WebRequest -Uri $Url -OutFile $Zip -UseBasicParsing
+    $hash = (Get-FileHash -Algorithm SHA256 -Path $Zip).Hash.ToLower()
+    if ($hash -ne $Sha.ToLower()) {
+        Remove-Item $Zip -Force
+        Fail "sha256 mismatch for $Asset (expected $Sha, got $hash)"
+    }
+    Expand-Archive -Path $Zip -DestinationPath $Tools -Force
+    Remove-Item $Zip -Force
+}
+
 if (-not (Test-Path $Cfg)) {
-@"
+    $dataDir = (Join-Path $Tools "data").Replace("\", "/")
+    $downloads = (Join-Path $Tools "staging").Replace("\", "/")
+    $userDir = (Join-Path $Tools "user").Replace("\", "/")
+    @"
 directories:
-  data: $($Tools -replace '\\','/')/data
-  downloads: $($Tools -replace '\\','/')/staging
-  user: $($Tools -replace '\\','/')/user
+  data: $dataDir
+  downloads: $downloads
+  user: $userDir
 "@ | Set-Content -Path $Cfg -Encoding ASCII
 }
 
-Write-Host "==> installing pinned cores"
-& $Cli --config-file $Cfg core update-index | Out-Null
-& $Py -c @"
+Say "installing pinned cores into .tools\arduino"
+& $ToolsExe --config-file $Cfg core update-index | Out-Null
+& $py -c @"
 import yaml
 data = yaml.safe_load(open('config/toolchain.lock.yaml'))
 for core, version in data['cores'].items():
     if version:
         print(core, version)
 "@ | ForEach-Object {
-    $parts = $_ -split ' '
-    & $Cli --config-file $Cfg core install "$($parts[0])@$($parts[1])"
+    if ($_ -and $_.Trim()) {
+        $parts = $_.Trim() -split ' '
+        & $ToolsExe --config-file $Cfg core install "$($parts[0])@$($parts[1])" | Out-Null
+        Say "  $($parts[0])@$($parts[1])"
+    }
 }
 
-Write-Host "==> done. Next:"
+@"
+# dot-source this to put the pinned arduino-cli first on PATH
+`$env:PATH = "$Tools;`$env:PATH"
+`$env:ARDUINO_DIRECTORIES_DATA = "$Tools\data"
+`$env:ARDUINO_DIRECTORIES_USER = "$Tools\user"
+"@ | Set-Content -Path (Join-Path $Root ".tools\env.ps1") -Encoding ASCII
+
+$env:PATH = "$Tools;$env:PATH"
+
+Say "done."
+Write-Host "  .\.venv\Scripts\Activate.ps1"
 Write-Host "  .\.venv\Scripts\tinylm doctor"
-Write-Host "  .\.venv\Scripts\tinylm run --board sim --suite smoke"
-Write-Host "If the board is not detected, install the CH340/CP210x driver and close the serial monitor."
+Write-Host "  .\.venv\Scripts\tinylm run --board uno_r4_wifi --suite standard"
+Write-Host ""
+Write-Host "If the board is not detected: install the CH340/CP210x driver (only for clone"
+Write-Host "boards), close the Arduino IDE / serial monitor, and check the COM port in"
+Write-Host "Device Manager. The Uno R4 uses native USB and needs no driver on Windows 10+."
