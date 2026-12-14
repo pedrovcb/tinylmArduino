@@ -1,0 +1,12 @@
+{
+  "model": "mlp-r3-8b-d16",
+  "board": "uno_r3",
+  "weights_bytes": 13824,
+  "flash_estimate": 20768,
+  "flash_app_max": 28672,
+  "sram_working": 1148,
+  "sram_budget": 1024,
+  "fits_flash": true,
+  "fits_sram": false,
+  "fits": false
+}

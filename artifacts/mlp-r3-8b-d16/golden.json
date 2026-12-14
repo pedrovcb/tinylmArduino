@@ -1,0 +1,896 @@
+[
+  {
+    "text": "go straight 10 centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      44,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D10"
+    ]
+  },
+  {
+    "text": "go straight twenty centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      51,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D20"
+    ]
+  },
+  {
+    "text": "go straight 30 centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      56,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D30"
+    ]
+  },
+  {
+    "text": "go straight fifty centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      61,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D50"
+    ]
+  },
+  {
+    "text": "go straight 75 centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      65,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D75"
+    ]
+  },
+  {
+    "text": "go straight one hundred centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      45,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D100"
+    ]
+  },
+  {
+    "text": "go straight 150 centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      48,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D150"
+    ]
+  },
+  {
+    "text": "go straight two hundred centimeters",
+    "input_ids": [
+      1,
+      119,
+      193,
+      52,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D200"
+    ]
+  },
+  {
+    "text": "forward 10 centimeters",
+    "input_ids": [
+      1,
+      115,
+      44,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D10"
+    ]
+  },
+  {
+    "text": "forward twenty centimeters",
+    "input_ids": [
+      1,
+      115,
+      51,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D20"
+    ]
+  },
+  {
+    "text": "forward 30 centimeters",
+    "input_ids": [
+      1,
+      115,
+      56,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D30"
+    ]
+  },
+  {
+    "text": "forward fifty centimeters",
+    "input_ids": [
+      1,
+      115,
+      61,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D50"
+    ]
+  },
+  {
+    "text": "forward 75 centimeters",
+    "input_ids": [
+      1,
+      115,
+      65,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D75"
+    ]
+  },
+  {
+    "text": "forward one hundred centimeters",
+    "input_ids": [
+      1,
+      115,
+      45,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D100"
+    ]
+  },
+  {
+    "text": "forward 150 centimeters",
+    "input_ids": [
+      1,
+      115,
+      48,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D150"
+    ]
+  },
+  {
+    "text": "forward two hundred centimeters",
+    "input_ids": [
+      1,
+      115,
+      52,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D200"
+    ]
+  },
+  {
+    "text": "reverse for 10 centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      44,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D10"
+    ]
+  },
+  {
+    "text": "reverse for twenty centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      51,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D20"
+    ]
+  },
+  {
+    "text": "reverse for 30 centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      56,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D30"
+    ]
+  },
+  {
+    "text": "reverse for fifty centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      61,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D50"
+    ]
+  },
+  {
+    "text": "reverse for 75 centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      65,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D75"
+    ]
+  },
+  {
+    "text": "reverse for one hundred centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      45,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D100"
+    ]
+  },
+  {
+    "text": "reverse for 150 centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      48,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D150"
+    ]
+  },
+  {
+    "text": "reverse for two hundred centimeters",
+    "input_ids": [
+      1,
+      169,
+      114,
+      52,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D200"
+    ]
+  },
+  {
+    "text": "go backwards 10 cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      44,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D10"
+    ]
+  },
+  {
+    "text": "go backwards twenty cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      51,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D20"
+    ]
+  },
+  {
+    "text": "go backwards 30 cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      56,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D30"
+    ]
+  },
+  {
+    "text": "go backwards fifty cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      61,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D50"
+    ]
+  },
+  {
+    "text": "go backwards 75 cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      65,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D75"
+    ]
+  },
+  {
+    "text": "go backwards one hundred cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      45,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D100"
+    ]
+  },
+  {
+    "text": "go backwards 150 cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      48,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D150"
+    ]
+  },
+  {
+    "text": "go backwards two hundred cm",
+    "input_ids": [
+      1,
+      119,
+      79,
+      52,
+      95,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D200"
+    ]
+  },
+  {
+    "text": "turn counterclockwise 15 degrees",
+    "input_ids": [
+      1,
+      203,
+      97,
+      47,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A15"
+    ]
+  },
+  {
+    "text": "turn counterclockwise thirty degrees",
+    "input_ids": [
+      1,
+      203,
+      97,
+      56,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A30"
+    ]
+  },
+  {
+    "text": "turn counterclockwise 45 degrees",
+    "input_ids": [
+      1,
+      203,
+      97,
+      58,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A45"
+    ]
+  },
+  {
+    "text": "turn counterclockwise sixty degrees",
+    "input_ids": [
+      1,
+      203,
+      97,
+      62,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A60"
+    ]
+  },
+  {
+    "text": "turn counterclockwise 90 degrees",
+    "input_ids": [
+      1,
+      203,
+      97,
+      67,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A90"
+    ]
+  },
+  {
+    "text": "turn counterclockwise one hundred twenty degrees",
+    "input_ids": [
+      1,
+      203,
+      97,
+      46,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A120"
+    ]
+  },
+  {
+    "text": "turn counterclockwise 180 degrees",
+    "input_ids": [
+      1,
+      203,
+      97,
+      49,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A180"
+    ]
+  },
+  {
+    "text": "rotate to the left 15 degrees",
+    "input_ids": [
+      1,
+      175,
+      201,
+      199,
+      131,
+      47,
+      102,
+      2
+    ],
+    "target": [
+      "TURN_L",
+      "A15"
+    ]
+  },
+  {
+    "text": "scoot ahead 10 centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      44,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D10"
+    ]
+  },
+  {
+    "text": "scoot ahead twenty centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      51,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D20"
+    ]
+  },
+  {
+    "text": "scoot ahead 30 centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      56,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D30"
+    ]
+  },
+  {
+    "text": "scoot ahead fifty centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      61,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D50"
+    ]
+  },
+  {
+    "text": "scoot ahead 75 centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      65,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D75"
+    ]
+  },
+  {
+    "text": "scoot ahead one hundred centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      45,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D100"
+    ]
+  },
+  {
+    "text": "scoot ahead 150 centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      48,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D150"
+    ]
+  },
+  {
+    "text": "scoot ahead two hundred centimeters",
+    "input_ids": [
+      1,
+      179,
+      72,
+      52,
+      90,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D200"
+    ]
+  },
+  {
+    "text": "creep forward 10 cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      44,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D10"
+    ]
+  },
+  {
+    "text": "creep forward twenty cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      51,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D20"
+    ]
+  },
+  {
+    "text": "creep forward 30 cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      56,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D30"
+    ]
+  },
+  {
+    "text": "creep forward fifty cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      61,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D50"
+    ]
+  },
+  {
+    "text": "creep forward 75 cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      65,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D75"
+    ]
+  },
+  {
+    "text": "creep forward one hundred cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      45,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D100"
+    ]
+  },
+  {
+    "text": "creep forward 150 cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      48,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D150"
+    ]
+  },
+  {
+    "text": "creep forward two hundred cm",
+    "input_ids": [
+      1,
+      98,
+      115,
+      52,
+      95,
+      2
+    ],
+    "target": [
+      "FWD",
+      "D200"
+    ]
+  },
+  {
+    "text": "edge backward 10 centimeters",
+    "input_ids": [
+      1,
+      108,
+      78,
+      44,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D10"
+    ]
+  },
+  {
+    "text": "edge backward twenty centimeters",
+    "input_ids": [
+      1,
+      108,
+      78,
+      51,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D20"
+    ]
+  },
+  {
+    "text": "edge backward 30 centimeters",
+    "input_ids": [
+      1,
+      108,
+      78,
+      56,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D30"
+    ]
+  },
+  {
+    "text": "edge backward fifty centimeters",
+    "input_ids": [
+      1,
+      108,
+      78,
+      61,
+      90,
+      2
+    ],
+    "target": [
+      "BACK",
+      "D50"
+    ]
+  }
+]

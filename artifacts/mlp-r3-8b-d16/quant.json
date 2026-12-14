@@ -1,0 +1,66 @@
+{
+  "model": "mlp-r3-8b-d16",
+  "bits": 8,
+  "vocab_size": 216,
+  "s_act": 0.015748031496062992,
+  "weight_bytes": 13824,
+  "tensors": 4,
+  "multipliers": {
+    "emb": [
+      1607026560,
+      30
+    ],
+    "H0": [
+      1543446290,
+      39
+    ],
+    "H1": [
+      1713122378,
+      39
+    ],
+    "H2": [
+      1357242994,
+      40
+    ]
+  },
+  "quantized": {
+    "val": {
+      "n": 92.0,
+      "exact_match": 0.9891304347826086,
+      "intent_accuracy": 1.0,
+      "invalid_rate": 0.0
+    },
+    "test": {
+      "n": 92.0,
+      "exact_match": 0.9456521739130435,
+      "intent_accuracy": 0.967391304347826,
+      "invalid_rate": 0.0
+    },
+    "ood": {
+      "n": 97.0,
+      "exact_match": 0.9175257731958762,
+      "intent_accuracy": 0.9175257731958762,
+      "invalid_rate": 0.0
+    }
+  },
+  "splits": {
+    "val": {
+      "n": 92.0,
+      "exact_match": 0.9891304347826086,
+      "intent_accuracy": 1.0,
+      "invalid_rate": 0.0
+    },
+    "test": {
+      "n": 92.0,
+      "exact_match": 0.9456521739130435,
+      "intent_accuracy": 0.967391304347826,
+      "invalid_rate": 0.0
+    },
+    "ood": {
+      "n": 97.0,
+      "exact_match": 0.9175257731958762,
+      "intent_accuracy": 0.9175257731958762,
+      "invalid_rate": 0.0
+    }
+  }
+}

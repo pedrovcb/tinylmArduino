@@ -1,0 +1,12 @@
+{
+  "model": "lm-r4-8b-d64-l3",
+  "board": "uno_r4_minima",
+  "weights_bytes": 176640,
+  "flash_estimate": 188768,
+  "flash_app_max": 245760,
+  "sram_working": 8284,
+  "sram_budget": 16384,
+  "fits_flash": true,
+  "fits_sram": true,
+  "fits": true
+}

@@ -1,0 +1,22 @@
+{
+  "id": "mlp-r3-8b-d16",
+  "kind": "mlp",
+  "board": "uno_r3",
+  "d_model": 16,
+  "n_layers": 1,
+  "n_heads": 2,
+  "d_ff": 64,
+  "ctx": 12,
+  "bits": 8,
+  "quant": "ptq",
+  "seed": 1201,
+  "lr": 0.003,
+  "epochs": 120,
+  "batch_size": 32,
+  "weight_decay": 0.01,
+  "dropout": 0.05,
+  "label_smoothing": 0.0,
+  "early_stop_patience": 40,
+  "extra": {},
+  "source": null
+}

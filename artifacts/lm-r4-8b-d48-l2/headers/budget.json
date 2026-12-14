@@ -1,0 +1,12 @@
+{
+  "model": "lm-r4-8b-d48-l2",
+  "board": "uno_r4_minima",
+  "weights_bytes": 76992,
+  "flash_estimate": 85664,
+  "flash_app_max": 245760,
+  "sram_working": 6284,
+  "sram_budget": 16384,
+  "fits_flash": true,
+  "fits_sram": true,
+  "fits": true
+}
