@@ -34,19 +34,47 @@ fixadas por sha256, e nunca usa `sudo` nem mexe na Arduino IDE.
 
 ## A escada de modelos
 
-| Modelo | Placa | Tipo | Parâmetros | val | test | ood | Cabe? |
-|---|---|---|---|---|---|---|---|
-| `mlp-r3-8b-d16` | Uno R3 | MLP bag-of-words | 14,7 K | 0.989 | 0.946 | 0.918 | flash sim, **SRAM não** |
-| `lm-r3-8b-d16-l1` | Uno R3 | LM causal de 1 camada | 10,5 K | 0.891 | 0.924 | 0.876 | flash sim, **SRAM não** |
-| `lm-r4-8b-d48-l2` | Uno R4 | LM causal de 2 camadas | 77,4 K | 0.946 | 0.913 | 0.856 | sim |
-| `lm-r4-8b-d64-l3` | Uno R4 | LM causal de 3 camadas | 177,2 K | 1.000 | 0.978 | 0.897 | sim |
-| `lm-r4-4b-d48-l2` | Uno R4 | ablação em 4 bits | 77,4 K | 0.696 | 0.511 | 0.557 | sim |
+Todas as colunas abaixo foram coletadas **sem placa conectada** (veja a tabela
+logo depois): acurácia pela referência inteira em NumPy, tamanhos pelo compilador.
 
-As acurácias são exact match do comando completo, medidas com a **referência
-inteira** (`tinylm.infer_int`), que é o que o dispositivo executa. As linhas do R3
-são resultados negativos honestos: a flash cabe, mas o conjunto de trabalho estático
-em SRAM não cabe no orçamento de 1 KB de modelo de um chip com 2 KB de SRAM em
-`ctx=12`. Veja `docs/hardware_notes.md` e `artifacts/README.md`.
+| Modelo | Placa | Tipo | Parâmetros | val | test | ood | Orçamento 1 KB | Compilador (sem placa) |
+|---|---|---|---|---|---|---|---|---|
+| `mlp-r3-8b-d16` | Uno R3 | MLP bag-of-words | 14,7 K | 0.989 | 0.946 | 0.918 | acima (1 148 B) | **liga** — 21 796 B flash, 1 307 B SRAM |
+| `lm-r3-8b-d16-l1` | Uno R3 | LM causal de 1 camada | 10,5 K | 0.891 | 0.924 | 0.876 | acima (2 364 B) | **não liga** — 2 573 B de 2 048 B |
+| `lm-r4-8b-d48-l2` | Uno R4 | LM causal de 2 camadas | 77,4 K | 0.946 | 0.913 | 0.856 | dentro | liga — 124 156 B flash, 10 136 B SRAM |
+| `lm-r4-8b-d64-l3` | Uno R4 | LM causal de 3 camadas | 177,2 K | 1.000 | 0.978 | 0.897 | dentro | liga — 227 332 B flash, 12 056 B SRAM |
+| `lm-r4-4b-d48-l2` | Uno R4 | ablação em 4 bits | 77,4 K | 0.696 | 0.511 | 0.557 | dentro | liga — 85 684 B flash, 10 136 B SRAM |
+
+São duas perguntas diferentes. **Orçamento** é a meta conservadora de 1 KB do
+perfil do R3, usada pelo `export_c.py` antes de compilar. **Compilador** é o
+resultado real do link com `arduino-cli 1.6.0`, gravado em
+`results/build/<placa>/<modelo>/build.json` com `"method": "compiler-only"` e
+`"board_attached": false`.
+
+Por isso o par do R3 é interessante, e não apenas negativo: num chip com 2 KB de
+SRAM em `ctx=12`, o baseline não generativo **liga** (sobram 741 B para a pilha) e
+o LM causal não.
+
+## O que foi coletado sem placa
+
+| Informação | Como foi obtida | Placa? |
+|---|---|---|
+| Tamanho e sha256 do dataset | `scripts/gen_dataset.py` -> `data/generated/manifest.json` | **sem placa** |
+| Acurácia float (val/test/ood) | treino na máquina, `scripts/train.py` | **sem placa** |
+| Acurácia quantizada | `tinylm.infer_int` (NumPy inteiro, bit-exato com o núcleo C) | **sem placa** |
+| Flash e SRAM estática | `arduino-cli compile` (tamanhos de link) | **sem placa** |
+| Núcleo C == referência inteira | golden host: gcc compila o núcleo no PC | **sem placa** |
+| Pipeline completo (protocolo, CSVs, relatório) | `tinylm run --board sim`, marcado `SIMULATED` | **sem placa** |
+| Latência por token / fim a fim | `micros()` dentro do firmware | **com placa** |
+| Pico de pilha e RAM livre | sonda de pilha do sketch (AVR) | **com placa** |
+| Acurácia no dispositivo | benchmark pela serial | **com placa** |
+| Golden test no hardware | comparação no dispositivo | **com placa** |
+| Backup/restore verificado | adaptador da placa | **com placa** |
+
+**Não existe nenhuma medição feita na placa neste repositório ainda**: nenhuma
+latência, nenhum pico de pilha, nenhuma acurácia no dispositivo. Tudo o que exige
+placa está marcado como `[VERIFICAR]` em `docs/reproducibility.md` e é preenchido
+no primeiro `tinylm run --suite standard` em cada placa.
 
 O `B0` (regras por palavra-chave, sem modelo) também faz parte da escada e está
 implementado em Python (`src/tinylm/baselines/rules.py`) para a acurácia de
@@ -110,7 +138,8 @@ português do guia principal.
   segurança, simulador, CLI, benchmark e gerador de relatório: **implementados e
   testados sem hardware**.
 - Execuções no dispositivo: **ainda não feitas** (nenhuma placa conectada à máquina
-  que construiu esta revisão). Tudo o que exige hardware está marcado como
+  que construiu esta revisão). Os tamanhos de flash/SRAM são saída do compilador,
+  não medição na placa; toda métrica que exige hardware está marcada como
   `[VERIFICAR]` em `docs/reproducibility.md`.
 - Extensão PT-BR: os gabaritos e um vocabulário separado estão no repositório; treinar
   modelos em português e normalizar números por extenso em português são trabalho

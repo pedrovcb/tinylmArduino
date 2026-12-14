@@ -35,19 +35,47 @@ sha256, and never uses sudo or touches the Arduino IDE.
 
 ## The ladder
 
-| Model | Board | Type | Params | val | test | ood | Fits |
-|---|---|---|---|---|---|---|---|
-| `mlp-r3-8b-d16` | Uno R3 | bag-of-words MLP | 14.7 K | 0.989 | 0.946 | 0.918 | flash yes, **SRAM no** |
-| `lm-r3-8b-d16-l1` | Uno R3 | 1-layer causal LM | 10.5 K | 0.891 | 0.924 | 0.876 | flash yes, **SRAM no** |
-| `lm-r4-8b-d48-l2` | Uno R4 | 2-layer causal LM | 77.4 K | 0.946 | 0.913 | 0.856 | yes |
-| `lm-r4-8b-d64-l3` | Uno R4 | 3-layer causal LM | 177.2 K | 1.000 | 0.978 | 0.897 | yes |
-| `lm-r4-4b-d48-l2` | Uno R4 | 4-bit ablation | 77.4 K | 0.696 | 0.511 | 0.557 | yes |
+Every column below was collected **without a board attached** (see the table
+right after): accuracy from the integer NumPy reference, sizes from the compiler.
 
-Accuracies are exact match of the full command, measured with the **integer
-reference** (`tinylm.infer_int`), which is what the device runs. The R3 rows are
-honest negative results: the flash fits, the static SRAM working set does not fit
-the 1 KB model budget of a 2 KB SRAM part at `ctx=12`. See
-`docs/hardware_notes.md` and `artifacts/README.md`.
+| Model | Board | Type | Params | val | test | ood | Budget (1 KB) | Compiler (no board) |
+|---|---|---|---|---|---|---|---|---|
+| `mlp-r3-8b-d16` | Uno R3 | bag-of-words MLP | 14.7 K | 0.989 | 0.946 | 0.918 | above (1 148 B) | **links** — 21 796 B flash, 1 307 B SRAM |
+| `lm-r3-8b-d16-l1` | Uno R3 | 1-layer causal LM | 10.5 K | 0.891 | 0.924 | 0.876 | above (2 364 B) | **does not link** — 2 573 B of 2 048 B |
+| `lm-r4-8b-d48-l2` | Uno R4 | 2-layer causal LM | 77.4 K | 0.946 | 0.913 | 0.856 | within | links — 124 156 B flash, 10 136 B SRAM |
+| `lm-r4-8b-d64-l3` | Uno R4 | 3-layer causal LM | 177.2 K | 1.000 | 0.978 | 0.897 | within | links — 227 332 B flash, 12 056 B SRAM |
+| `lm-r4-4b-d48-l2` | Uno R4 | 4-bit ablation | 77.4 K | 0.696 | 0.511 | 0.557 | within | links — 85 684 B flash, 10 136 B SRAM |
+
+Two different questions are reported separately. **Budget** is the conservative
+1 KB model budget of the R3 profile, used by `export_c.py` before compiling.
+**Compiler** is the actual link result of `arduino-cli 1.6.0`, stored in
+`results/build/<board>/<model>/build.json` with `"method": "compiler-only"` and
+`"board_attached": false`.
+
+That is why the R3 pair is interesting rather than simply negative: on a 2 KB
+SRAM part at `ctx=12`, the non-generative baseline **links** (741 B still left for
+the stack) while the causal LM does not.
+
+## What was collected without a board
+
+| Information | How it was obtained | Board? |
+|---|---|---|
+| Dataset size and sha256 | `scripts/gen_dataset.py` -> `data/generated/manifest.json` | **no board** |
+| Float accuracy (val/test/ood) | training on the host, `scripts/train.py` | **no board** |
+| Quantized accuracy | `tinylm.infer_int` (integer NumPy, bit-exact with the C kernel) | **no board** |
+| Flash and static SRAM | `arduino-cli compile` (link-time sizes) | **no board** |
+| C kernel == integer reference | golden host: gcc compiles the kernel on the PC | **no board** |
+| Full pipeline (protocol, CSVs, report) | `tinylm run --board sim`, marked `SIMULATED` | **no board** |
+| Latency per token / end to end | `micros()` inside the firmware | **on board** |
+| Peak stack and free RAM | the sketch's stack probe (AVR) | **on board** |
+| Accuracy on the device | serial benchmark | **on board** |
+| Golden test on hardware | comparison on the device | **on board** |
+| Verified backup/restore | the board adapter | **on board** |
+
+There is **no on-board measurement in this repository yet**: no latencies, no
+stack peaks, no device accuracy. Everything that needs a board is listed as
+`[VERIFICAR]` in `docs/reproducibility.md` and is filled in by the first
+`tinylm run --suite standard` on each board.
 
 `B0` (keyword rules, no model) is also part of the ladder and is implemented in
 Python (`src/tinylm/baselines/rules.py`) for reference accuracy.
@@ -107,7 +135,8 @@ touched; the firmware is linted for that before every build. See
   layer, simulator, CLI, benchmark and report generator: **implemented and tested
   without hardware**.
 - On-device runs: **not done yet** (no board attached to the machine that built
-  this revision). Everything that requires hardware is listed as `[VERIFICAR]` in
+  this revision). The flash/SRAM numbers are compiler output, not board
+  measurements; every on-board metric is listed as `[VERIFICAR]` in
   `docs/reproducibility.md`.
 - PT-BR extension: templates and a separate vocabulary are committed; training PT
   models and spelled Portuguese numbers are future work.
