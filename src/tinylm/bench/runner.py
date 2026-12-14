@@ -187,11 +187,16 @@ def collect(
             else 0.0,
         }
 
+    spec_path = ctx.model_dir / "spec.json"
+    model_lang = "en"
+    if spec_path.exists():
+        model_lang = json.loads(spec_path.read_text(encoding="utf-8")).get("lang", "en")
     manifest = {
         "run_id": run_id,
         "simulated": ctx.simulated,
         "board": board_dir,
         "model": ctx.model_id,
+        "lang": model_lang,
         "suite": ctx.suite,
         "environment": _env(),
         "device": device_info,
@@ -320,6 +325,7 @@ def run_hardware(
     audit: AuditLog,
     session: RunSession,
     upload_limit: int,
+    enable_r3_hardware: bool = False,
 ) -> dict:
     from ..device import get_adapter
     from ..safety.identity import verify as verify_identity
@@ -333,6 +339,11 @@ def run_hardware(
     from ..safety.uploads import UploadCounter
 
     board = load_board(board_id)
+    if board.hardware_tests == "disabled" and not enable_r3_hardware:
+        raise SystemExit(
+            f"{board.name} is compile-only by default (hardware_tests: disabled); "
+            "pass --enable-r3-hardware to explicitly allow writing to the board."
+        )
     adapter = get_adapter(board_id, dry_run=dry_run, port=port)
     info = adapter.identify()
     if not info.detected and port is None:

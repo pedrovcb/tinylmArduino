@@ -300,72 +300,176 @@ def cmd_detect(args) -> int:
 # --------------------------------------------------------------------------
 # run
 # --------------------------------------------------------------------------
-def cmd_run(args) -> int:
+def _require_hardware_allowed(board_id: str, *, enable_r3_hardware: bool) -> None:
+    """v2 scope: the Uno R3 is compile-only unless explicitly enabled."""
+    if board_id == "sim":
+        return
+    board = load_board(board_id)
+    if board.hardware_tests == "disabled" and not enable_r3_hardware:
+        raise SystemExit(
+            f"{board.name} is compile-only by default (hardware_tests: disabled). "
+            "Compile/budget with scripts/build_and_flash.py, or pass "
+            "--enable-r3-hardware to explicitly allow writing to the board."
+        )
+
+
+def _models_for_board(board_id: str) -> list[tuple[str, Path]]:
+    """All shipped artifacts compatible with the board family, in stable order."""
+    target_family = load_board(board_id).family
+    out: list[tuple[str, Path]] = []
+    for directory in sorted(p for p in paths.ARTIFACTS.iterdir() if (p / "model_q.npz").exists()):
+        spec_path = directory / "spec.json"
+        if not spec_path.exists():
+            continue
+        try:
+            target = json.loads(spec_path.read_text(encoding="utf-8")).get("board")
+            if not target or load_board(target).family != target_family:
+                continue
+        except (FileNotFoundError, KeyError, ValueError):
+            continue
+        out.append((directory.name, directory))
+    return out
+
+
+def _execute_one(args, *, board_id: str, model_id: str, model_dir: Path, suite: str) -> dict:
     from .safety.audit import AuditLog
     from .safety.session import RunSession
 
-    suite = args.suite
     upload_limits = {"smoke": 4, "standard": 20, "full": 60}
-    if not args.board or args.board == "auto":
-        args.board = "sim" if args.sim else _pick_board()
-    default_model = SIM_MODEL if args.board == "sim" else _default_model(args.board)
-    model_id, model_dir = _artifacts_model(args.model or default_model)
-    if args.board != "sim":
-        _validate_model_for_board(model_id, model_dir, args.board)
-
     session = RunSession()
     try:
         session.__enter__()
     except Exception as exc:
         print(f"{exc}\nRun `tinylm restore` first.", file=sys.stderr)
-        return 2
+        raise SystemExit(2) from exc
 
     audit = AuditLog(paths.ROOT / "audit.jsonl")
     try:
-        if args.board == "sim":
+        if board_id == "sim":
             from .bench.runner import run_simulated
 
-            outcome = run_simulated(
+            return run_simulated(
                 model_id=model_id,
                 model_dir=model_dir,
                 suite=suite,
                 audit=audit,
                 session=session,
             )
-        else:
-            from .bench.runner import run_hardware
+        from .bench.runner import run_hardware
 
-            outcome = run_hardware(
-                board_id=args.board,
-                model_id=model_id,
-                model_dir=model_dir,
-                suite=suite,
-                port=args.port,
-                confirm=args.confirm,
-                dry_run=args.dry_run,
-                allow_more_uploads=args.allow_more_uploads,
-                no_backup_original_known=args.no_backup_original_known,
-                audit=audit,
-                session=session,
-                upload_limit=upload_limits[suite],
-            )
+        return run_hardware(
+            board_id=board_id,
+            model_id=model_id,
+            model_dir=model_dir,
+            suite=suite,
+            port=args.port,
+            confirm=args.confirm,
+            dry_run=args.dry_run,
+            allow_more_uploads=args.allow_more_uploads,
+            no_backup_original_known=args.no_backup_original_known,
+            audit=audit,
+            session=session,
+            upload_limit=upload_limits[suite],
+            enable_r3_hardware=bool(getattr(args, "enable_r3_hardware", False)),
+        )
     except SystemExit:
         raise
     except Exception as exc:
         print(f"run failed: {exc}", file=sys.stderr)
-        session.close()
-        return 1
+        raise SystemExit(1) from exc
     finally:
         session.close()
 
-    if outcome.get("dry_run") and not outcome.get("manifest"):
-        print("\ndry-run complete: all commands were printed, nothing was written to the board")
+
+def _write_combined_manifest(
+    manifests: list[Path], *, board_id: str, suite: str, simulated: bool
+) -> Path:
+    from datetime import datetime
+
+    from .paths import RESULTS
+
+    stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
+    combined_dir = RESULTS / "raw" / board_id / "combined" / stamp
+    combined_dir.mkdir(parents=True, exist_ok=True)
+    entries = []
+    first_run = None
+    for manifest_path in manifests:
+        manifest_path = Path(manifest_path)
+        run = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if first_run is None:
+            first_run = run
+        entries.append(
+            {
+                "model": run["model"],
+                "manifest": str(manifest_path),
+                "data_dir": manifest_path.parent.name,
+                "lang": run.get("lang", "en"),
+                "golden_passed": run["golden"]["passed"],
+                "hashes": run.get("hashes", {}),
+            }
+        )
+    combined = {
+        "run_id": stamp,
+        "combined": True,
+        "simulated": simulated,
+        "board": board_id,
+        "model": "multiple",
+        "suite": suite,
+        "environment": (first_run or {}).get("environment", {}),
+        "device": (first_run or {}).get("device", {}),
+        "runs": entries,
+    }
+    path = combined_dir / "run.json"
+    path.write_text(json.dumps(combined, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def cmd_run(args) -> int:
+    suite = args.suite
+    if not args.board or args.board == "auto":
+        args.board = "sim" if args.sim else _pick_board()
+    _require_hardware_allowed(
+        args.board, enable_r3_hardware=bool(getattr(args, "enable_r3_hardware", False))
+    )
+
+    all_models = bool(getattr(args, "all_models", False)) and not args.model
+    if all_models and args.board != "sim":
+        targets = _models_for_board(args.board)
+        if not targets:
+            raise SystemExit(f"no compatible artifacts found for board {args.board}")
+    else:
+        default_model = SIM_MODEL if args.board == "sim" else _default_model(args.board)
+        model_id, model_dir = _artifacts_model(args.model or default_model)
+        if args.board != "sim":
+            _validate_model_for_board(model_id, model_dir, args.board)
+        targets = [(model_id, model_dir)]
+
+    manifests: list[Path] = []
+    for model_id, model_dir in targets:
+        print(f"\n=== model: {model_id} ({args.board}, suite {suite}) ===")
+        outcome = _execute_one(
+            args, board_id=args.board, model_id=model_id, model_dir=model_dir, suite=suite
+        )
+        if outcome.get("dry_run") and not outcome.get("manifest"):
+            print("\ndry-run complete: all commands were printed, nothing was written to the board")
+            return 0
+        if outcome.get("manifest"):
+            manifests.append(Path(outcome["manifest"]))
+
+    if not manifests:
         return 0
-    print(f"\nrun manifest: {outcome['manifest']}")
-    if args.report and outcome.get("manifest"):
+    for manifest in manifests:
+        print(f"run manifest: {manifest}")
+    target_manifest = manifests[0]
+    if len(manifests) > 1:
+        target_manifest = _write_combined_manifest(
+            manifests, board_id=args.board, suite=suite, simulated=args.board == "sim"
+        )
+        print(f"combined manifest: {target_manifest}")
+    if args.report:
         from .report.build import build_report
 
-        report = build_report(run_manifest=Path(outcome["manifest"]))
+        report = build_report(run_manifest=target_manifest)
         print(f"report      : {report}")
     return 0
 
@@ -528,12 +632,22 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--board", default="sim", help="sim | auto | profile id")
     run.add_argument("--suite", default="smoke", choices=["smoke", "standard", "full"])
     run.add_argument("--model")
+    run.add_argument(
+        "--all-models",
+        action="store_true",
+        help="run every artifact compatible with the board family (one upload per model)",
+    )
     run.add_argument("--port")
     run.add_argument("--sim", action="store_true", help="force the virtual device")
     run.add_argument("--confirm", action="store_true", help="confirm USB-only power, no wiring")
     run.add_argument("--dry-run", action="store_true", help="print every command, write nothing")
     run.add_argument("--allow-more-uploads", action="store_true")
     run.add_argument("--no-backup-original-known", action="store_true")
+    run.add_argument(
+        "--enable-r3-hardware",
+        action="store_true",
+        help="explicitly allow writing to the Uno R3 (compile-only by default)",
+    )
     run.add_argument("--no-report", dest="report", action="store_false")
     run.set_defaults(func=cmd_run, report=True)
 

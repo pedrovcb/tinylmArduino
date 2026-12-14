@@ -4,6 +4,7 @@ id: uno_r4_wifi
 name: Arduino Uno R4 WiFi
 family: renesas
 fqbn: arduino:renesas_uno:unor4wifi
+hardware_tests: enabled  # v2 scope: R3 compile-only unless --enable-r3-hardware
 mcu: Renesas RA4M1
 architecture: arm
 clock_hz: 48000000

@@ -35,6 +35,11 @@ class Board:
     def signature(self) -> str | None:
         return (self.raw.get("chip") or {}).get("signature")
 
+    @property
+    def hardware_tests(self) -> str:
+        """`enabled` (default) or `disabled` (compile-only unless explicitly enabled)."""
+        return str(self.raw.get("hardware_tests", "enabled")).lower()
+
 
 def load_board(board_id: str) -> Board:
     path = paths.BOARDS / f"{board_id}.yaml"

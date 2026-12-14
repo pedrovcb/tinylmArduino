@@ -6,6 +6,7 @@ id: uno_r3
 name: Arduino Uno R3
 family: avr
 fqbn: arduino:avr:uno
+hardware_tests: disabled  # v2 scope: R3 compile-only unless --enable-r3-hardware
 mcu: ATmega328P
 architecture: avr
 clock_hz: 16000000

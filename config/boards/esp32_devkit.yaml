@@ -6,6 +6,7 @@ id: esp32_devkit
 name: ESP32 DevKit (ESP32-D0WDQ6)
 family: esp32
 fqbn: esp32:esp32:esp32
+hardware_tests: enabled  # v2 scope: R3 compile-only unless --enable-r3-hardware
 mcu: ESP32-D0WDQ6
 architecture: xtensa
 clock_hz: 240000000
