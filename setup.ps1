@@ -19,6 +19,47 @@ Set-Location $Root
 function Say($message) { Write-Host "==> $message" -ForegroundColor Cyan }
 function Fail($message) { Write-Host "error: $message" -ForegroundColor Red; exit 1 }
 
+# Windows PowerShell 5.1 turns native stderr into a terminating error when
+# $ErrorActionPreference is "Stop". These helpers run native tools with stderr
+# tolerated, avoid output leaking into the return value, and return the exit
+# code explicitly so callers can decide what to do.
+function Invoke-Native {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$ArgumentList = @(),
+        [switch]$Quiet
+    )
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        if ($Quiet) {
+            & $FilePath @ArgumentList 2>&1 | Out-Null
+        } else {
+            & $FilePath @ArgumentList | Out-Host
+        }
+    } finally {
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $previous
+    }
+    return $code
+}
+
+function Invoke-NativeCapture {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$ArgumentList = @()
+    )
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = @(& $FilePath @ArgumentList)
+    } finally {
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $previous
+    }
+    return [pscustomobject]@{ ExitCode = $code; Output = $output }
+}
+
 $Venv = Join-Path $Root ".venv"
 $Tools = Join-Path $Root ".tools\arduino"
 $ToolsExe = Join-Path $Tools "arduino-cli.exe"
@@ -36,28 +77,34 @@ if (-not $ToolsOnly) {
     $python = Find-Python
     Say "using Python: $python"
     $versionArgs = if ($python -eq "py") { @("-3", "-c", "import sys; print(sys.version)") } else { @("-c", "import sys; print(sys.version)") }
-    & $python @versionArgs
-    if ($LASTEXITCODE -ne 0) { Fail "Python 3.10+ is required (py -3 or python)." }
+    $code = Invoke-Native -FilePath $python -ArgumentList $versionArgs
+    if ($code -ne 0) { Fail "Python 3.10+ is required (py -3 or python)." }
 
     if (-not (Test-Path $Venv)) {
         Say "creating .venv"
-        if ($python -eq "py") { & py -3 -m venv $Venv } else { & python -m venv $Venv }
+        if ($python -eq "py") {
+            $code = Invoke-Native -FilePath "py" -ArgumentList @("-3", "-m", "venv", $Venv)
+        } else {
+            $code = Invoke-Native -FilePath "python" -ArgumentList @("-m", "venv", $Venv)
+        }
+        if ($code -ne 0) { Fail "could not create .venv" }
     }
     $py = Join-Path $Venv "Scripts\python.exe"
     Say "installing Python dependencies (bench extra, no PyTorch)"
-    & $py -m pip install --upgrade pip | Out-Null
-    & $py -m pip install --require-hashes -r requirements.lock 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    [void](Invoke-Native -FilePath $py -ArgumentList @("-m", "pip", "install", "--upgrade", "pip") -Quiet)
+
+    $lockCode = Invoke-Native -FilePath $py -ArgumentList @("-m", "pip", "install", "--require-hashes", "-r", "requirements.lock") -Quiet
+    if ($lockCode -ne 0) {
         Say "lock hashes do not apply to this machine; falling back to requirements.txt"
-        & $py -m pip install -r requirements.txt
-        if ($LASTEXITCODE -ne 0) { Fail "pip install failed" }
+        $code = Invoke-Native -FilePath $py -ArgumentList @("-m", "pip", "install", "-r", "requirements.txt")
+        if ($code -ne 0) { Fail "pip install failed" }
     }
-    & $py -m pip install -e . --no-deps
-    if ($LASTEXITCODE -ne 0) { Fail "editable install failed" }
+    $code = Invoke-Native -FilePath $py -ArgumentList @("-m", "pip", "install", "-e", ".", "--no-deps")
+    if ($code -ne 0) { Fail "editable install failed" }
 } else {
     $py = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python" }
-    & $py -c "import yaml" 2>$null
-    if ($LASTEXITCODE -ne 0) { Fail "-ToolsOnly needs PyYAML: $py -m pip install pyyaml" }
+    $code = Invoke-Native -FilePath $py -ArgumentList @("-c", "import yaml") -Quiet
+    if ($code -ne 0) { Fail "-ToolsOnly needs PyYAML: $py -m pip install pyyaml" }
     Say "tools-only mode: skipping .venv and Python dependencies"
 }
 
@@ -69,7 +116,7 @@ if ($SkipToolchain) {
 # ------------------------------------------------------------ arduino-cli
 New-Item -ItemType Directory -Force -Path $Tools | Out-Null
 
-$info = & $py -c @"
+$readLock = @"
 import platform, sys, yaml
 data = yaml.safe_load(open('config/toolchain.lock.yaml'))
 asset = data['arduino_cli']['assets']['windows_amd64']
@@ -77,15 +124,19 @@ print(data['arduino_cli']['version'])
 print(asset['archive'])
 print(asset['sha256'])
 "@
-if ($LASTEXITCODE -ne 0) { Fail "could not read config/toolchain.lock.yaml" }
-$Version = $info[0].Trim()
-$Asset = $info[1].Trim()
-$Sha = $info[2].Trim()
+$infoResult = Invoke-NativeCapture -FilePath $py -ArgumentList @("-c", $readLock)
+if ($infoResult.ExitCode -ne 0) { Fail "could not read config/toolchain.lock.yaml" }
+$info = @($infoResult.Output | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+if ($info.Count -lt 3) { Fail "could not read config/toolchain.lock.yaml" }
+$Version = $info[0]
+$Asset = $info[1]
+$Sha = $info[2]
 if (-not $Version) { Fail "could not read the pinned arduino-cli version" }
 
 if (Test-Path $ToolsExe) {
-    $installed = (& $ToolsExe version) -join " "
-    if ($installed -match [regex]::Escape($Version)) {
+    $verResult = Invoke-NativeCapture -FilePath $ToolsExe -ArgumentList @("version")
+    $installed = ($verResult.Output | ForEach-Object { "$_" }) -join " "
+    if ($verResult.ExitCode -eq 0 -and $installed -match [regex]::Escape($Version)) {
         Say "arduino-cli $Version already installed"
     } else {
         Remove-Item $ToolsExe -Force
@@ -119,19 +170,27 @@ directories:
 }
 
 Say "installing pinned cores into .tools\arduino"
-& $ToolsExe --config-file $Cfg core update-index | Out-Null
-& $py -c @"
+$code = Invoke-Native -FilePath $ToolsExe -ArgumentList @("--config-file", $Cfg, "core", "update-index") -Quiet
+if ($code -ne 0) { Fail "could not update the Arduino core index" }
+
+$readCores = @"
 import yaml
 data = yaml.safe_load(open('config/toolchain.lock.yaml'))
 for core, version in data['cores'].items():
     if version:
         print(core, version)
-"@ | ForEach-Object {
-    if ($_ -and $_.Trim()) {
-        $parts = $_.Trim() -split ' '
-        & $ToolsExe --config-file $Cfg core install "$($parts[0])@$($parts[1])" | Out-Null
-        Say "  $($parts[0])@$($parts[1])"
-    }
+"@
+$coresResult = Invoke-NativeCapture -FilePath $py -ArgumentList @("-c", $readCores)
+if ($coresResult.ExitCode -ne 0) { Fail "could not read config/toolchain.lock.yaml" }
+foreach ($line in $coresResult.Output) {
+    $text = "$line".Trim()
+    if (-not $text) { continue }
+    $parts = $text -split '\s+'
+    if ($parts.Count -lt 2) { continue }
+    $coreSpec = "$($parts[0])@$($parts[1])"
+    $code = Invoke-Native -FilePath $ToolsExe -ArgumentList @("--config-file", $Cfg, "core", "install", $coreSpec) -Quiet
+    if ($code -ne 0) { Fail "could not install core $coreSpec" }
+    Say "  $coreSpec"
 }
 
 @"

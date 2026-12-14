@@ -70,28 +70,35 @@ jobs:
   windows:
     runs-on: windows-latest
     needs: tests
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: isolated setup (venv + pinned arduino-cli + cores)
-        shell: pwsh
-        run: .\setup.ps1
+          python-version: ${{ matrix.python }}
+      - name: isolated setup (Windows PowerShell 5.1, venv + pinned arduino-cli + cores)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File .\setup.ps1
       - name: pytest (no board, no training)
-        shell: pwsh
+        shell: powershell
         run: .\.venv\Scripts\python.exe -m pytest -q
+      - name: doctor (professor guide step 3)
+        shell: powershell
+        run: .\tinylm.cmd doctor
       - name: guided run on the virtual device (wrapper used in the professor guide)
-        shell: pwsh
+        shell: powershell
         run: .\tinylm.cmd run --board sim --suite smoke --no-report
       - name: report + shareable package
-        shell: pwsh
+        shell: powershell
         run: .\tinylm.cmd report --latest --zip
       - name: verify the package we would ask someone to send
-        shell: pwsh
+        shell: powershell
         run: |
           $zip = (Get-ChildItem dist\*.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
           .\tinylm.cmd verify --package $zip
       - name: compile the R4 WiFi sketch on Windows
-        shell: pwsh
+        shell: powershell
         run: .\.venv\Scripts\python.exe scripts\build_and_flash.py --board uno_r4_wifi --model lm-r4-8b-d48-l2

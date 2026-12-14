@@ -78,6 +78,16 @@ vez. Para rodar de novo depois, é seguro (idempotente).
 > Dica: a partir daqui use `.\tinylm.cmd` — ele chama o CLI dentro do `.venv`
 > sem precisar ativar o ambiente.
 
+O `requirements.lock` tem hashes da combinação Linux/Python 3.12. Em outras
+combinações (como Windows com Python 3.14), o script detecta sozinho e instala as
+versões compatíveis a partir de `requirements.txt`; não é preciso fazer nada.
+
+Para conferir a instalação sem placa, rode os testes automatizados:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
 ---
 
 ## 5. Passo 3 — Diagnóstico da máquina
