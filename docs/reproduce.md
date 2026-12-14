@@ -14,6 +14,11 @@ lock file, downloads the pinned `arduino-cli` into `.tools/arduino` (sha256
 checked) and installs the pinned board cores there. It never touches the Arduino
 IDE or a globally installed `arduino-cli`, and it never asks for sudo.
 
+`./setup.sh --tools-only` skips the venv and installs only the pinned toolchain
+(it needs PyYAML for the Python that reads `config/toolchain.lock.yaml`). That is
+the exact path the CI uses for the compile-only job, so CI and users install the
+same bytes from the same lock file — no third-party GitHub Action in between.
+
 ## 2. First run without a board
 
 ```bash
