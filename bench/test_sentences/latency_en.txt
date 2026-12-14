@@ -1,0 +1,20 @@
+go forward 30 centimeters
+move backward 50 cm
+turn left 90 degrees
+turn right 45 degrees
+stop now
+set speed to 75 percent
+beep twice
+turn on the led
+turn off the led
+wait 5 seconds
+go ahead 150 centimeters
+rotate counterclockwise 180 degrees
+spin right 30 degrees
+halt immediately
+set the speed to half
+beep three times
+light up the led
+kill the led
+pause for 10 seconds
+advance 20 centimeters
