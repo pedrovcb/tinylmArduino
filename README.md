@@ -1,3 +1,5 @@
+**English** | [Português (Brasil)](README.pt-BR.md)
+
 # tinylmArduino
 
 Tiny language models for natural-language command parsing on the **Arduino Uno R3**

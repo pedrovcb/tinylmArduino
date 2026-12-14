@@ -1,5 +1,8 @@
 # Documentation index
 
+The main guide is available in English ([`../README.md`](../README.md)) and in
+Portuguese ([`../README.pt-BR.md`](../README.pt-BR.md)).
+
 | Document | What it answers |
 |---|---|
 | [architecture.md](architecture.md) | the repository contract: pipeline, layout, safety rules, report contents |
