@@ -110,7 +110,7 @@ def config_header(model: QuantizedModel, grammar: Grammar, budget: dict) -> str:
         "/* Requantization constants: y = (acc * mult + (1 << (shift - 1))) >> shift */",
         f'#define TINYLM_EMB_MULT {model.requant["emb"][0]}\n#define TINYLM_EMB_SHIFT {model.requant["emb"][1]}',
     ]
-    for layer in range(int(meta["n_layers"])):
+    for layer in range(int(meta["n_layers"]) if meta["kind"] == "transformer" else 0):
         res = model.requant[f"L{layer}.res"]
         att = model.requant[f"L{layer}.att"]
         attn = model.requant[f"L{layer}.attn"]

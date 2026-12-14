@@ -15,6 +15,15 @@ from ..grammar import Grammar
 __all__ = ["Grammar", "greedy_decode_ar", "decode_heads"]
 
 
+def _mask_logits(logits: torch.Tensor, allowed: list[int]) -> torch.Tensor:
+    """Set every non-allowed logit to -inf (works on a 1-D tensor)."""
+    masked = torch.full_like(logits, float("-inf"))
+    if allowed:
+        index = torch.tensor(allowed, dtype=torch.long)
+        masked[index] = logits[index]
+    return masked
+
+
 @torch.no_grad()
 def greedy_decode_ar(
     model: nn.Module,
@@ -32,7 +41,7 @@ def greedy_decode_ar(
         if not allowed:
             break
         logits = model(torch.tensor([prompt[-ctx:]], dtype=torch.long))[0, -1]
-        chosen = int(torch.argmax(grammar.apply(logits, allowed)).item())
+        chosen = int(torch.argmax(_mask_logits(logits, allowed)).item())
         token = grammar.vocab.token(chosen)
         if chosen == grammar.eos:
             break
@@ -56,7 +65,7 @@ def decode_heads(
         allowed = grammar.mask(step, intent_token)
         if not allowed:
             break
-        chosen = int(torch.argmax(grammar.apply(logits[step], allowed)).item())
+        chosen = int(torch.argmax(_mask_logits(logits[step], allowed)).item())
         token = grammar.vocab.token(chosen)
         if chosen == grammar.eos:
             break
