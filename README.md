@@ -93,6 +93,32 @@ Python (`src/tinylm/baselines/rules.py`) for reference accuracy.
 | `tests/` | everything that runs without a board, including the golden host test |
 | `docs/` | architecture, task/grammar, ladder, hardware, bench protocol, safety, reproducibility and reproduction |
 
+## Running on a board
+
+```bash
+tinylm doctor                              # checks the machine, prints exact fixes
+tinylm detect                              # read-only: FQBN + port of the board
+tinylm run --board uno_r4_wifi --suite standard
+tinylm report --latest --zip               # one shareable .zip + summary + sha256
+```
+
+The run asks three confirmations, backs up when possible, compiles, uploads, and
+runs the **golden test first** — if the firmware does not reproduce the integer
+reference, the run is invalid. Results land in:
+
+| Path | Contents |
+|---|---|
+| `results/raw/<board>/<model>/<run_id>/` | `run.json`, `accuracy.csv`, `latency.csv` |
+| `results/build/<board>/<model>/build.json` | flash/SRAM from the compiler (no board needed) |
+| `reports/<date>_<board>_<run_id>/` | `report.md`, figures, raw data |
+| `dist/tinylm-<board>-<model>-<run>.zip` | the package you send; `tinylm verify --package` re-checks it |
+
+The Uno R4 WiFi (native USB + 12x8 LED matrix) is supported; the matrix is not
+used by the benchmark firmware, which only drives `LED_BUILTIN` and the serial
+port. Step-by-step guides: [`docs/run_on_board.md`](docs/run_on_board.md)
+(English) and [`docs/windows_r4.md`](docs/windows_r4.md) (português, Windows +
+R4 WiFi).
+
 ## How correctness is enforced
 
 - **One integer contract.** The firmware, the NumPy reference (`infer_int`) and

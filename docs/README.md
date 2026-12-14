@@ -14,6 +14,8 @@ Portuguese ([`../README.pt-BR.md`](../README.pt-BR.md)).
 | [safety.md](safety.md) | borrowed-board rules, backup/restore, recovery, lending checklist |
 | [reproducibility.md](reproducibility.md) | seeds, pinned versions, the command behind every table |
 | [reproduce.md](reproduce.md) | end-to-end reproduction from a clean machine |
+| [run_on_board.md](run_on_board.md) | running on a real R3 / R4 (Linux, macOS, Windows) and where results live |
+| [windows_r4.md](windows_r4.md) | passo a passo em português: Windows + Uno R4 WiFi, e o arquivo para enviar |
 | [../artifacts/README.md](../artifacts/README.md) | committed models, headers and measured accuracies |
 | [../results/README.md](../results/README.md) | result layout and what is committed |
 

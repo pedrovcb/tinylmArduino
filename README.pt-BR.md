@@ -93,6 +93,31 @@ referência.
 | `tests/` | tudo o que roda sem placa, incluindo o golden host test |
 | `docs/` | arquitetura, tarefa/gramática, escada, hardware, protocolo de bench, segurança, reprodutibilidade e reprodução |
 
+## Rodando na placa
+
+```bash
+tinylm doctor                              # confere a máquina e imprime como corrigir
+tinylm detect                              # somente leitura: FQBN + porta da placa
+tinylm run --board uno_r4_wifi --suite standard
+tinylm report --latest --zip               # um .zip para enviar + resumo + sha256
+```
+
+A execução pergunta três confirmações, faz backup quando possível, compila,
+grava e roda o **golden test primeiro** — se o firmware não reproduzir a
+referência inteira, a execução é invalidada. Os resultados ficam em:
+
+| Caminho | Conteúdo |
+|---|---|
+| `results/raw/<placa>/<modelo>/<run_id>/` | `run.json`, `accuracy.csv`, `latency.csv` |
+| `results/build/<placa>/<modelo>/build.json` | flash/SRAM do compilador (não precisa de placa) |
+| `reports/<data>_<placa>_<run_id>/` | `report.md`, figuras e dados brutos |
+| `dist/tinylm-<placa>-<modelo>-<run>.zip` | o pacote para enviar; `tinylm verify --package` reconfere |
+
+O Uno R4 WiFi (USB nativo + matriz de LED 12x8) é suportado; a matriz não é usada
+pelo firmware do benchmark, que só aciona `LED_BUILTIN` e a serial. Guias:
+[`docs/windows_r4.md`](docs/windows_r4.md) (português, Windows + R4 WiFi) e
+[`docs/run_on_board.md`](docs/run_on_board.md) (inglês, Linux/macOS/Windows).
+
 ## Como a correção é garantida
 
 - **Um único contrato inteiro.** O firmware, a referência em NumPy (`infer_int`) e o
