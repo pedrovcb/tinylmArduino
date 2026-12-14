@@ -54,18 +54,16 @@ Python (`src/tinylm/baselines/rules.py`) for reference accuracy.
 
 ## What is in the box
 
-```
-config/     task grammar, one YAML per model, one per board, safety rules, toolchain lock
-data/       phrase templates (EN + pt-BR) and the generated train/val/test/ood splits
-src/tinylm/ dataset, models, training, quantization, integer reference, export,
-            device adapters, safety layer, benchmark, report, simulator, CLI
-firmware/   portable C kernel, shared serial protocol, sketches for R3 and R4
-artifacts/  quantized models, generated headers, golden set, sha256 manifest
-results/    raw CSVs and build reports (hardware runs only)
-tests/      everything that runs without a board, including the golden host test
-docs/       architecture, task/grammar, ladder, hardware, bench protocol, safety,
-            reproducibility, reproduction
-```
+| Folder | Contents |
+|---|---|
+| `config/` | task grammar, one YAML per model, one per board, safety rules and the toolchain lock |
+| `data/` | phrase templates (EN + pt-BR) and the generated train/val/test/ood splits |
+| `src/tinylm/` | dataset, models, training, quantization, integer reference, export, device adapters, safety layer, benchmark, report, simulator and CLI |
+| `firmware/` | portable C kernel, shared serial protocol and sketches for the R3 and R4 |
+| `artifacts/` | quantized models, generated headers, golden set and sha256 manifest |
+| `results/` | raw CSVs and build reports (hardware runs only) |
+| `tests/` | everything that runs without a board, including the golden host test |
+| `docs/` | architecture, task/grammar, ladder, hardware, bench protocol, safety, reproducibility and reproduction |
 
 ## How correctness is enforced
 
