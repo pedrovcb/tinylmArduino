@@ -85,16 +85,17 @@ def cmd_doctor(args) -> int:
     except ModuleNotFoundError:
         checks.append(_ok("torch (optional)", "not installed: artifacts/ is enough to benchmark"))
 
-    tool = shutil.which("arduino-cli")
-    if tool:
-        version = shutil.which("arduino-cli")
-        checks.append(_ok("arduino-cli", version))
+    from .toolchain import arduino_cli, describe
+
+    if arduino_cli():
+        checks.append(_ok("arduino-cli", describe()))
     else:
         checks.append(
             _fail(
                 "arduino-cli",
-                "not on PATH",
-                "run ./setup.sh, which installs the pinned arduino-cli into .tools/",
+                "not found (PATH and .tools/arduino)",
+                "run ./setup.sh (Linux/macOS) or .\\setup.ps1 (Windows), "
+                "which installs the pinned arduino-cli into .tools/",
             )
         )
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
@@ -265,10 +266,31 @@ def cmd_report(args) -> int:
 
     out = build_report(run_manifest=Path(args.run) if args.run else None, latest=args.latest)
     print(out)
+    if getattr(args, "zip", False):
+        from .report.package import build_package
+
+        package = build_package(out / "data" / "run.json", out)
+        print(f"\npackage : {package.path}")
+        print(f"sha256  : {package.sha256}")
+        print(f"resumo  : {package.summary}")
+        print("\nEnvie o .zip; o resumo e o sha256 podem ir como texto na mensagem.")
     return 0
 
 
 def cmd_verify(args) -> int:
+    if getattr(args, "package", None):
+        from .report.package import fingerprint, verify_package
+
+        package = Path(args.package)
+        problems = verify_package(package)
+        if problems:
+            print("verify FAILED")
+            for problem in problems:
+                print(f"  {problem}")
+            return 1
+        print(f"package ok: every hash matches ({package.name})")
+        print(f"fingerprint: {fingerprint(package)}")
+        return 0
     manifest_path = Path(args.manifest) if args.manifest else paths.ARTIFACTS / "manifest.json"
     if not manifest_path.exists():
         print(f"manifest not found: {manifest_path}", file=sys.stderr)
@@ -361,10 +383,12 @@ def build_parser() -> argparse.ArgumentParser:
     report = sub.add_parser("report", help="generate the run report")
     report.add_argument("--run", help="path to a run manifest")
     report.add_argument("--latest", action="store_true")
+    report.add_argument("--zip", action="store_true", help="also build the shareable package")
     report.set_defaults(func=cmd_report)
 
-    verify = sub.add_parser("verify", help="recompute artifact hashes")
+    verify = sub.add_parser("verify", help="recompute artifact or package hashes")
     verify.add_argument("--manifest")
+    verify.add_argument("--package", help="verify a tinylm run .zip")
     verify.set_defaults(func=cmd_verify)
 
     bundle = sub.add_parser("bundle", help="zip the pinned tools and artifacts for offline use")
