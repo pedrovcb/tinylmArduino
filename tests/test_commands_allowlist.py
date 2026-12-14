@@ -14,8 +14,11 @@ FORBIDDEN_FRAGMENTS = ["lfuse", "hfuse", "efuse", "lock", "erase", "usbasp", "op
 
 @pytest.mark.parametrize("adapter_cls", [AvrAdapter, RenesasAdapter, Esp32Adapter])
 def test_planned_commands_are_allowed(adapter_cls, tmp_path, monkeypatch):
-    adapter = adapter_cls(board_id="uno_r3" if adapter_cls is AvrAdapter else "uno_r4_minima",
-                          dry_run=True, port="/dev/ttyUSB0")
+    adapter_cls(
+        board_id="uno_r3" if adapter_cls is AvrAdapter else "uno_r4_minima",
+        dry_run=True,
+        port="/dev/ttyUSB0",
+    )
     plan = CommandPlan(["arduino-cli", "upload", "-p", "/dev/ttyUSB0"], "upload")
     check_allowed(plan)  # must not raise
 

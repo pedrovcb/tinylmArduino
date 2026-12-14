@@ -11,18 +11,17 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
+from tinylm.boards import load_board
 from tinylm.config import load_task
 from tinylm.data.tokenizer import Vocab
 from tinylm.export.budget import estimate
 from tinylm.export.c_header import write_headers
 from tinylm.grammar import Grammar
 from tinylm.infer_int.engine import IntEngine
-from tinylm.boards import load_board
 
 CC = shutil.which("cc") or shutil.which("gcc")
 pytestmark = pytest.mark.skipif(CC is None, reason="no C compiler available")
@@ -46,8 +45,15 @@ def _tiny_model(tmp_path: Path):
 
     vocab_size = Vocab.load(ROOT / "data" / "generated" / "vocab.json").size
     spec = ModelSpec(
-        id="golden-tiny", kind="transformer", board="uno_r4_minima", d_model=8,
-        n_layers=1, n_heads=2, d_ff=16, ctx=12, seed=3,
+        id="golden-tiny",
+        kind="transformer",
+        board="uno_r4_minima",
+        d_model=8,
+        n_layers=1,
+        n_heads=2,
+        d_ff=16,
+        ctx=12,
+        seed=3,
     )
     model = build_model(spec, vocab_size=vocab_size)
     batches = [torch.randint(0, vocab_size, (4, spec.ctx))]
@@ -78,7 +84,7 @@ def test_c_kernel_matches_the_integer_reference(tmp_path):
     assert model.vocab_size == vocab.size
 
     board = load_board("uno_r4_minima")
-    headers = write_headers(model, Grammar(task, vocab), estimate(model, board).to_dict(), tmp_path / "fw")
+    write_headers(model, Grammar(task, vocab), estimate(model, board).to_dict(), tmp_path / "fw")
 
     binary = tmp_path / "golden"
     sources = [
@@ -87,9 +93,21 @@ def test_c_kernel_matches_the_integer_reference(tmp_path):
         str(ROOT / "firmware" / "common" / "grammar_mask.c"),
     ]
     subprocess.run(
-        [CC, "-std=c11", "-O1", "-Wall", "-Wextra", "-Werror",
-         "-I", str(ROOT / "firmware" / "common"), "-I", str(tmp_path / "fw"), *sources,
-         "-o", str(binary)],
+        [
+            CC,
+            "-std=c11",
+            "-O1",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-I",
+            str(ROOT / "firmware" / "common"),
+            "-I",
+            str(tmp_path / "fw"),
+            *sources,
+            "-o",
+            str(binary),
+        ],
         check=True,
         capture_output=True,
         text=True,
@@ -105,7 +123,7 @@ def test_c_kernel_matches_the_integer_reference(tmp_path):
 
     engine = IntEngine(model)
     grammar = Grammar(task, vocab)
-    for row, output in zip(rows, outputs):
+    for row, output in zip(rows, outputs, strict=False):
         count = int(output[0])
         c_tokens = [vocab.token(int(token)) for token in output[1 : 1 + count]]
         reference = engine.decode(row["input_ids"], grammar, 3)

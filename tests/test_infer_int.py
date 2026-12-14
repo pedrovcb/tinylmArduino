@@ -7,6 +7,7 @@ only the [bench] extra can still verify the integer contract.
 from __future__ import annotations
 
 import numpy as np
+
 from tinylm.infer_int import ops
 from tinylm.infer_int.engine import IntEngine
 from tinylm.quant.quantize import QuantizedModel, requant_params
@@ -48,10 +49,21 @@ def _dummy_mlp() -> QuantizedModel:
         biases[head] = np.zeros(vocab, dtype=np.int32)
         requant[head] = requant_params(0.5)
     requant["emb"] = requant_params(0.3)
-    meta = {"id": "dummy", "kind": "mlp", "bits": 8, "vocab_size": vocab,
-            "d_model": dim, "n_layers": 0, "n_heads": 1, "d_ff": 8, "ctx": 6,
-            "d_head": dim, "s_norm": 2 / 127, "norm_factor": 2,
-            "exp_lut_divisor": 24.0}
+    meta = {
+        "id": "dummy",
+        "kind": "mlp",
+        "bits": 8,
+        "vocab_size": vocab,
+        "d_model": dim,
+        "n_layers": 0,
+        "n_heads": 1,
+        "d_ff": 8,
+        "ctx": 6,
+        "d_head": dim,
+        "s_norm": 2 / 127,
+        "norm_factor": 2,
+        "exp_lut_divisor": 24.0,
+    }
     return QuantizedModel(
         meta=meta,
         s_act=2 / 127,
@@ -65,9 +77,7 @@ def _dummy_mlp() -> QuantizedModel:
 def test_requant_matches_the_reference_formula():
     acc = np.array([[-1000, -1, 0, 1, 1000]], dtype=np.int32)
     mult, shift = 123456, 20
-    expected = np.clip(
-        (acc.astype(np.int64) * mult + (1 << (shift - 1))) >> shift, -127, 127
-    )
+    expected = np.clip((acc.astype(np.int64) * mult + (1 << (shift - 1))) >> shift, -127, 127)
     np.testing.assert_array_equal(ops.requant(acc, mult, shift), expected)
 
 

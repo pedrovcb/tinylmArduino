@@ -15,8 +15,6 @@ from ..data.dataset import sha256_file
 from .base import (
     BackupResult,
     CommandPlan,
-    DeviceAdapter,
-    DeviceInfo,
     RestoreResult,
     UploadResult,
     run_plan,
@@ -56,7 +54,12 @@ class Esp32Adapter(BootloaderAdapter):
             return False, "secure boot is enabled: a backup could not be restored"
         if summary.get("Flash Encryption", "Disabled").startswith("Enabled"):
             return False, "flash encryption is enabled: a backup could not be restored"
-        return True, "eFuse summary read-only check passed" if summary else "eFuse check skipped (espefuse.py missing)"
+        return (
+            True,
+            "eFuse summary read-only check passed"
+            if summary
+            else "eFuse check skipped (espefuse.py missing)",
+        )
 
     # -- writes ----------------------------------------------------------
     def backup(self, dest: Path) -> BackupResult:
@@ -85,7 +88,14 @@ class Esp32Adapter(BootloaderAdapter):
 
     def upload(self, artifact: Path) -> UploadResult:
         plan = CommandPlan(
-            ["esptool.py", "--port", self.port or "<port>", "write_flash", "0x10000", str(artifact)],
+            [
+                "esptool.py",
+                "--port",
+                self.port or "<port>",
+                "write_flash",
+                "0x10000",
+                str(artifact),
+            ],
             "write the application partition only",
         )
         try:
@@ -109,7 +119,15 @@ class Esp32Adapter(BootloaderAdapter):
             return RestoreResult(False, False, backup.sha256, None, str(exc))
         check_path = backup.path.parent / "restore_check.bin"
         verify_plan = CommandPlan(
-            ["esptool.py", "--port", self.port or "<port>", "read_flash", "0x0", "0x400000", str(check_path)],
+            [
+                "esptool.py",
+                "--port",
+                self.port or "<port>",
+                "read_flash",
+                "0x0",
+                "0x400000",
+                str(check_path),
+            ],
             "read the flash back to verify the restore",
         )
         run_plan(verify_plan, dry_run=self.dry_run)

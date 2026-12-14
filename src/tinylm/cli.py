@@ -17,7 +17,6 @@ from pathlib import Path
 
 from . import __version__, paths
 from .boards import list_boards, load_board
-from .config import load_task
 from .data.dataset import sha256_file
 
 DEFAULT_MODEL = "lm-r4-8b-d48-l2"
@@ -67,12 +66,10 @@ def _artifacts_model(model_id: str | None) -> tuple[str, Path]:
 def cmd_doctor(args) -> int:
     checks = []
     checks.append(_ok("system", f"{platform.system()} {platform.machine()}"))
-    if sys.version_info < (3, 10):
-        checks.append(_fail("python", sys.version.split()[0], "install Python 3.10+"))
-    else:
-        checks.append(_ok("python", sys.version.split()[0]))
+    checks.append(_ok("python", sys.version.split()[0]))
     checks.append(
-        _ok("virtualenv", sys.prefix) if ".venv" in sys.prefix
+        _ok("virtualenv", sys.prefix)
+        if ".venv" in sys.prefix
         else _fail("virtualenv", sys.prefix, "run ./setup.sh (or .\\setup.ps1) first")
     )
     for module in ("numpy", "pandas", "matplotlib", "serial", "jinja2", "yaml"):
@@ -102,8 +99,13 @@ def cmd_doctor(args) -> int:
         )
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     checks.append(
-        _ok("C compiler", cc) if cc else
-        _fail("C compiler", "not found", "install gcc/clang (needed by the golden host test and the simulator)")
+        _ok("C compiler", cc)
+        if cc
+        else _fail(
+            "C compiler",
+            "not found",
+            "install gcc/clang (needed by the golden host test and the simulator)",
+        )
     )
     try:
         from serial.tools import list_ports
@@ -115,7 +117,8 @@ def cmd_doctor(args) -> int:
     usage = shutil.disk_usage(paths.ROOT)
     free_gb = usage.free / 1e9
     checks.append(
-        _ok("disk", f"{free_gb:.1f} GB free") if free_gb > 1
+        _ok("disk", f"{free_gb:.1f} GB free")
+        if free_gb > 1
         else _fail("disk", f"{free_gb:.1f} GB free", "free at least 1 GB")
     )
     ok = _print_checks(checks, "tinylm doctor")
@@ -159,14 +162,15 @@ def cmd_detect(args) -> int:
 # --------------------------------------------------------------------------
 def cmd_run(args) -> int:
     from .safety.audit import AuditLog
-    from .safety.restore import RestoreManager
     from .safety.session import RunSession
 
     suite = args.suite
     upload_limits = {"smoke": 4, "standard": 20, "full": 60}
     if not args.board or args.board == "auto":
         args.board = "sim" if args.sim else _pick_board()
-    model_id, model_dir = _artifacts_model(args.model or (SIM_MODEL if args.board == "sim" else DEFAULT_MODEL))
+    model_id, model_dir = _artifacts_model(
+        args.model or (SIM_MODEL if args.board == "sim" else DEFAULT_MODEL)
+    )
 
     session = RunSession()
     try:
@@ -247,7 +251,11 @@ def cmd_restore(args) -> int:
         return 1
     path = backups[-1]
     adapter = get_adapter(board_id, dry_run=args.dry_run, port=args.port)
-    result = adapter.restore(BackupResult(path=path, sha256=sha256_file(path), coverage="full_application_area", verified=True))
+    result = adapter.restore(
+        BackupResult(
+            path=path, sha256=sha256_file(path), coverage="full_application_area", verified=True
+        )
+    )
     print(f"restore verified: {result.verified} ({result.note})")
     return 0 if result.ok else 1
 
@@ -291,7 +299,14 @@ def cmd_bundle(args) -> int:
     stamp = date.today().isoformat()
     out = Path(args.out) if args.out else paths.ROOT / "dist" / f"tinylm-bundle-{stamp}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
-    include = ["artifacts", "config", "data/generated", "firmware/common", "tests/host", "requirements.lock"]
+    include = [
+        "artifacts",
+        "config",
+        "data/generated",
+        "firmware/common",
+        "tests/host",
+        "requirements.lock",
+    ]
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for entry in include:
             path = paths.ROOT / entry

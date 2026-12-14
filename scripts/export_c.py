@@ -48,7 +48,10 @@ def main(argv: list[str] | None = None) -> int:
     run_dir = Path(args.runs) / spec.id
     quantized_path = run_dir / "model_q.npz"
     if not quantized_path.exists():
-        print(f"no quantized model at {quantized_path}; run scripts/quantize.py first", file=sys.stderr)
+        print(
+            f"no quantized model at {quantized_path}; run scripts/quantize.py first",
+            file=sys.stderr,
+        )
         return 2
 
     board = load_board(args.board or spec.board)

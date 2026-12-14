@@ -52,7 +52,9 @@ class RunContext:
 
 def _load_rows(split: str) -> list[dict]:
     path = paths.GENERATED / f"{split}.jsonl"
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
 
 
 def _latency_sentences() -> list[str]:
@@ -105,7 +107,9 @@ def collect(
         reference = engine.decode(row["input_ids"], grammar, 3)
         ok = device_tokens == reference
         mismatches += 0 if ok else 1
-        golden_rows.append({"text": row["text"], "reference": reference, "device": device_tokens, "match": ok})
+        golden_rows.append(
+            {"text": row["text"], "reference": reference, "device": device_tokens, "match": ok}
+        )
 
     # -- accuracy --------------------------------------------------------
     accuracy_rows = []
@@ -140,7 +144,7 @@ def collect(
         for ids in ids_list:
             device.query(ids)
     for repetition in range(settings["reps"]):
-        for sentence, ids in zip(sentences, ids_list):
+        for sentence, ids in zip(sentences, ids_list, strict=False):
             reply = device.query(ids)
             latency_rows.append(
                 {
@@ -157,7 +161,9 @@ def collect(
 
     # -- write results ---------------------------------------------------
     with open(run_dir / "accuracy.csv", "w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["split", "text", "target", "predicted", "correct"])
+        writer = csv.DictWriter(
+            handle, fieldnames=["split", "text", "target", "predicted", "correct"]
+        )
         writer.writeheader()
         writer.writerows(accuracy_rows)
     with open(run_dir / "latency.csv", "w", newline="", encoding="utf-8") as handle:
@@ -173,7 +179,9 @@ def collect(
         subset = [row for row in accuracy_rows if row["split"] == split]
         per_split[split] = {
             "n": len(subset),
-            "exact_match": (sum(1 for row in subset if row["correct"]) / len(subset)) if subset else 0.0,
+            "exact_match": (sum(1 for row in subset if row["correct"]) / len(subset))
+            if subset
+            else 0.0,
         }
 
     manifest = {
@@ -237,7 +245,9 @@ def run_simulated(
     device = adapter.device()
     info = adapter.identify().redacted().__dict__ | {"simulated": True}
     manifest = collect(
-        RunContext(board_id="sim", model_id=model_id, model_dir=model_dir, suite=suite, simulated=True),
+        RunContext(
+            board_id="sim", model_id=model_id, model_dir=model_dir, suite=suite, simulated=True
+        ),
         device,
         info,
         audit,
@@ -318,7 +328,13 @@ def run_hardware(
     target_port = port or info.port
     with SerialClient(target_port or "", adapter.serial_params()["baud"]) as client:
         manifest = collect(
-            RunContext(board_id=board_id, model_id=model_id, model_dir=model_dir, suite=suite, simulated=False),
+            RunContext(
+                board_id=board_id,
+                model_id=model_id,
+                model_dir=model_dir,
+                suite=suite,
+                simulated=False,
+            ),
             client,
             info.redacted().__dict__,
             audit,

@@ -22,8 +22,12 @@ def test_redaction_handles_missing_values():
 
 def test_device_info_redacts_the_serial():
     info = DeviceInfo(
-        board_id="uno_r3", port="/dev/ttyUSB0", name="Arduino Uno R3", family="avr",
-        fqbn="arduino:avr:uno", serial_number="SERIAL1234567890",
+        board_id="uno_r3",
+        port="/dev/ttyUSB0",
+        name="Arduino Uno R3",
+        family="avr",
+        fqbn="arduino:avr:uno",
+        serial_number="SERIAL1234567890",
     )
     redacted = info.redacted()
     assert redacted.serial_number != info.serial_number

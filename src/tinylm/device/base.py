@@ -148,7 +148,9 @@ class DeviceAdapter(ABC):
     def restore(self, backup: BackupResult) -> RestoreResult: ...
 
 
-def run_plan(plan: CommandPlan, *, dry_run: bool, timeout: int = 300) -> subprocess.CompletedProcess | None:
+def run_plan(
+    plan: CommandPlan, *, dry_run: bool, timeout: int = 300
+) -> subprocess.CompletedProcess | None:
     """Execute (or print) a planned command after the allowlist check."""
     check_allowed(plan)
     if dry_run:

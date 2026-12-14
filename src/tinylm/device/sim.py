@@ -56,17 +56,25 @@ class SimAdapter(DeviceAdapter):
 
     def backup(self, dest: Path) -> BackupResult:
         return BackupResult(
-            path=None, sha256=None, coverage="none", verified=True,
+            path=None,
+            sha256=None,
+            coverage="none",
+            verified=True,
             note="simulator has no firmware to preserve",
         )
 
     def upload(self, artifact: Path) -> UploadResult:
         if artifact and not Path(artifact).exists() and not self.dry_run:
-            return UploadResult(False, ["sim-upload", str(artifact)], str(artifact), note="missing artifact")
+            return UploadResult(
+                False, ["sim-upload", str(artifact)], str(artifact), note="missing artifact"
+            )
         self.device()  # makes sure it builds and answers
         return UploadResult(
-            ok=True, command=["sim-upload", str(artifact)], artifact=str(artifact),
-            dry_run=self.dry_run, note="virtual device, nothing was written",
+            ok=True,
+            command=["sim-upload", str(artifact)],
+            artifact=str(artifact),
+            dry_run=self.dry_run,
+            note="virtual device, nothing was written",
         )
 
     def restore(self, backup: BackupResult) -> RestoreResult:

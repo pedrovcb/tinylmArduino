@@ -46,10 +46,10 @@ class Block(nn.Module):
         self.d_head = spec.d_head
         self.gain = 0.5
         self._folded = False
-        self.norm1 = RMSNorm(d)   # attention input
-        self.norm2 = RMSNorm(d)   # FFN input
-        self.post1 = RMSNorm(d)   # after the attention residual add
-        self.post2 = RMSNorm(d)   # after the FFN residual add
+        self.norm1 = RMSNorm(d)  # attention input
+        self.norm2 = RMSNorm(d)  # FFN input
+        self.post1 = RMSNorm(d)  # after the attention residual add
+        self.post2 = RMSNorm(d)  # after the FFN residual add
         self.q = nn.Linear(d, d)
         self.k = nn.Linear(d, d)
         self.v = nn.Linear(d, d)
@@ -64,7 +64,7 @@ class Block(nn.Module):
     def attention(self, hidden: torch.Tensor) -> torch.Tensor:
         batch, seq, d = hidden.shape
         shape = (batch, seq, self.n_heads, self.d_head)
-        q = self.q(hidden).view(shape).transpose(1, 2)   # [B, H, T, dh]
+        q = self.q(hidden).view(shape).transpose(1, 2)  # [B, H, T, dh]
         k = self.k(hidden).view(shape).transpose(1, 2)
         v = self.v(hidden).view(shape).transpose(1, 2)
         scores = (q @ k.transpose(-1, -2)) / math.sqrt(self.d_head)

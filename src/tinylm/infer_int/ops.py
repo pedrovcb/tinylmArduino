@@ -27,9 +27,7 @@ def requant(acc: np.ndarray | int, mult: int, shift: int) -> np.ndarray:
 
 def sat_add(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     """Saturating int8 addition (the residual connections)."""
-    return np.clip(
-        a.astype(np.int16) + b.astype(np.int16), ACT_MIN, ACT_MAX
-    ).astype(np.int8)
+    return np.clip(a.astype(np.int16) + b.astype(np.int16), ACT_MIN, ACT_MAX).astype(np.int8)
 
 
 def linear(
@@ -51,7 +49,7 @@ def softmax_int(scores: np.ndarray, lut: np.ndarray) -> np.ndarray:
     for i in range(size):
         row = scores[i, : i + 1].astype(np.int64)
         top = row.max()
-        exponents = lut[(top - row).astype(np.int64)]       # 1..255
+        exponents = lut[(top - row).astype(np.int64)]  # 1..255
         total = int(exponents.sum())
         weights[i, : i + 1] = (exponents * 255) // total
     return weights

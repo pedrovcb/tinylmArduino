@@ -7,11 +7,11 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from tinylm.models.spec import ModelSpec
-from tinylm.quant.quantize import (
+from tinylm.models.spec import ModelSpec  # noqa: E402
+from tinylm.quant.quantize import (  # noqa: E402
     MAX_SHIFT,
-    compute_scales,
     calibrate,
+    compute_scales,
     quantize_model,
     requant_params,
 )
@@ -19,8 +19,17 @@ from tinylm.quant.quantize import (
 
 @pytest.fixture()
 def tiny_spec() -> ModelSpec:
-    return ModelSpec(id="tiny", kind="transformer", board="uno_r3", d_model=8,
-                     n_layers=1, n_heads=2, d_ff=16, ctx=8, seed=1)
+    return ModelSpec(
+        id="tiny",
+        kind="transformer",
+        board="uno_r3",
+        d_model=8,
+        n_layers=1,
+        n_heads=2,
+        d_ff=16,
+        ctx=8,
+        seed=1,
+    )
 
 
 def test_requant_multiplier_is_normalized():
@@ -45,9 +54,15 @@ def test_weight_error_is_bounded(tiny_spec):
     quantized = quantize_model(model, tiny_spec, 16, calib)
     model.fold_constants()
     for name in ("L0.q", "L0.k", "L0.v", "L0.proj", "L0.fc1", "L0.fc2", "head"):
-        original = getattr(model.blocks[0], name[3:]).weight if name.startswith("L0.") else model.head.weight
+        original = (
+            getattr(model.blocks[0], name[3:]).weight
+            if name.startswith("L0.")
+            else model.head.weight
+        )
         scale = quantized.scales[name]
-        error = np.abs(quantized.weights[name].astype(np.float32) * scale - original.detach().numpy())
+        error = np.abs(
+            quantized.weights[name].astype(np.float32) * scale - original.detach().numpy()
+        )
         assert error.max() <= scale / 2 + 1e-6, name
 
 

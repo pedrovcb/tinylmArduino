@@ -12,15 +12,15 @@ from ..config import load_yaml
 @dataclass
 class ModelSpec:
     id: str
-    kind: str                      # transformer | mlp | gru
-    board: str                     # board profile id (config/boards)
+    kind: str  # transformer | mlp | gru
+    board: str  # board profile id (config/boards)
     d_model: int
     n_layers: int = 1
     n_heads: int = 2
-    d_ff: int = 0                  # 0 -> 4 * d_model
+    d_ff: int = 0  # 0 -> 4 * d_model
     ctx: int = 12
-    bits: int = 8                  # 8 or 4
-    quant: str = "ptq"             # ptq | qat
+    bits: int = 8  # 8 or 4
+    quant: str = "ptq"  # ptq | qat
     seed: int = 0
     lr: float = 2e-3
     epochs: int = 40
@@ -38,7 +38,9 @@ class ModelSpec:
         if self.n_heads <= 0:
             self.n_heads = 1
         if self.d_model % self.n_heads:
-            raise ValueError(f"{self.id}: d_model={self.d_model} not divisible by {self.n_heads} heads")
+            raise ValueError(
+                f"{self.id}: d_model={self.d_model} not divisible by {self.n_heads} heads"
+            )
         if self.kind not in {"transformer", "mlp", "gru"}:
             raise ValueError(f"{self.id}: unknown kind {self.kind!r}")
         if self.bits not in (4, 8):

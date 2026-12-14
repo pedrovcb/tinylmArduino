@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Build the Markdown report (and figures) for one run.
 
-    python scripts/make_report.py --latest
-    python scripts/make_report.py --run results/raw/sim/<model>/<run>/run.json
+python scripts/make_report.py --latest
+python scripts/make_report.py --run results/raw/sim/<model>/<run>/run.json
 """
 
 from __future__ import annotations

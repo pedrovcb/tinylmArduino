@@ -115,7 +115,8 @@ def build_report(run_manifest: str | Path | None = None, latest: bool = False) -
     device["serial_number"] = redact_identifier(device.get("serial_number"))
 
     environment = Environment(
-        loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(disabled_extensions=("j2",))
+        loader=FileSystemLoader(TEMPLATES),
+        autoescape=select_autoescape(disabled_extensions=("j2",)),
     )
     template = environment.get_template("report.md.j2")
     rendered = template.render(

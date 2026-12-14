@@ -41,7 +41,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from tinylm.boards import load_board
     from tinylm.device import CommandPlan, check_allowed
-    from tinylm.paths import RESULTS, ROOT as ROOT_PATH
+    from tinylm.paths import RESULTS
+    from tinylm.paths import ROOT as ROOT_PATH
 
     board = load_board(args.board)
     headers = ROOT_PATH / "firmware" / "generated" / args.model

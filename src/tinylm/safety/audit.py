@@ -49,5 +49,8 @@ class AuditLog:
         entries = self.entries()
         return {
             "entries": len(entries),
-            "kinds": {kind: sum(1 for e in entries if e["kind"] == kind) for kind in {e["kind"] for e in entries}},
+            "kinds": {
+                kind: sum(1 for e in entries if e["kind"] == kind)
+                for kind in {e["kind"] for e in entries}
+            },
         }

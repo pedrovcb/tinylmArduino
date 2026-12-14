@@ -19,7 +19,9 @@ def test_doctor_reports_and_returns_a_status(capsys):
 
 def test_detect_is_read_only(capsys):
     assert main(["detect"]) == 0
-    assert "No board detected" in capsys.readouterr().out or "not connected" in capsys.readouterr().out
+    assert (
+        "No board detected" in capsys.readouterr().out or "not connected" in capsys.readouterr().out
+    )
 
 
 def test_verify_accepts_the_committed_artifacts(capsys):

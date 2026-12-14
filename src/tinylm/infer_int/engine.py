@@ -31,8 +31,10 @@ class IntEngine:
         self.q = model
         self.meta = model.meta
         self.exp_lut = np.array(
-            [max(1, int(round(255.0 * np.exp(-k / self.meta["exp_lut_divisor"]))))
-             for k in range(256)],
+            [
+                max(1, int(round(255.0 * np.exp(-k / self.meta["exp_lut_divisor"]))))
+                for k in range(256)
+            ],
             dtype=np.int64,
         )
         self.exp_lut[0] = 255
@@ -90,7 +92,7 @@ class IntEngine:
                 masked = np.full((seq, seq), np.int8(-127), dtype=np.int8)
                 for i in range(seq):
                     masked[i, : i + 1] = s8[i, : i + 1]
-                weights = ops.softmax_int(masked, self.exp_lut)          # [T, T]
+                weights = ops.softmax_int(masked, self.exp_lut)  # [T, T]
                 ctx = (weights @ v[h].astype(np.int64)).astype(np.int32)  # int64 products
                 context[:, h, :] = ops.requant(ctx, out_mult, out_shift)
             flat = context.reshape(seq, d)
@@ -161,7 +163,7 @@ class IntEngine:
 
 def _argmax_allowed(logits: np.ndarray, allowed: list[int]) -> int:
     """Argmax restricted to `allowed`, ties broken by the lowest token id."""
-    best = -10**9
+    best = -(10**9)
     best_id = allowed[0]
     for token in sorted(allowed):
         value = int(logits[token])

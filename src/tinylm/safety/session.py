@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import atexit
 import signal
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from ..paths import ROOT
 

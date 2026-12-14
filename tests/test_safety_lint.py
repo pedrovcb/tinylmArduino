@@ -44,7 +44,12 @@ def test_pin_allowlist(tmp_path, line, flagged):
     )
     rules = {
         "forbidden_patterns": [],
-        "pin_api_patterns": [r"\bdigitalWrite\s*\(", r"\bpinMode\s*\(", r"\banalogWrite\s*\(", r"\btone\s*\("],
+        "pin_api_patterns": [
+            r"\bdigitalWrite\s*\(",
+            r"\bpinMode\s*\(",
+            r"\banalogWrite\s*\(",
+            r"\btone\s*\(",
+        ],
         "pin_api_allowlist_token": "LED_BUILTIN",
         "scanned_globs": ["firmware/sketch_*/*.ino"],
     }

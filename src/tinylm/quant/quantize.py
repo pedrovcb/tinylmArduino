@@ -138,17 +138,20 @@ def _attach_stats(model: torch.nn.Module) -> list:
     handles = []
     for name, module in model.named_modules():
         if isinstance(module, torch.nn.Linear):
+
             def linear_hook(m, inputs, output, n=name):
                 record(f"{n}.in", inputs[0])
                 record(f"{n}.out", output)
 
             handles.append(module.register_forward_hook(linear_hook))
         elif isinstance(module, torch.nn.Embedding):
+
             def emb_hook(m, inputs, output, n=name):
                 record(f"{n}.out", output)
 
             handles.append(module.register_forward_hook(emb_hook))
         elif module.__class__.__name__ == "Block":
+
             def block_hook(m, inputs, output, n=name, blk=module):
                 hidden = blk.norm1(inputs[0])
                 record(f"{n}.scores", blk.q(hidden) @ blk.k(hidden).transpose(-1, -2))
@@ -158,7 +161,9 @@ def _attach_stats(model: torch.nn.Module) -> list:
 
 
 @torch.no_grad()
-def calibrate(model: torch.nn.Module, batches: list[torch.Tensor], spec: ModelSpec) -> dict[str, float]:
+def calibrate(
+    model: torch.nn.Module, batches: list[torch.Tensor], spec: ModelSpec
+) -> dict[str, float]:
     model.eval()
     handles = _attach_stats(model)
     for batch in batches:

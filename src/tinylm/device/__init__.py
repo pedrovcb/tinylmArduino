@@ -14,7 +14,9 @@ from .base import (
 )
 
 
-def get_adapter(board_id: str, *, dry_run: bool = True, port: str | None = None, **kwargs) -> DeviceAdapter:
+def get_adapter(
+    board_id: str, *, dry_run: bool = True, port: str | None = None, **kwargs
+) -> DeviceAdapter:
     """Factory used by the CLI and the benchmark."""
     if board_id in {"sim", "auto"} and board_id == "sim":
         from .sim import SimAdapter

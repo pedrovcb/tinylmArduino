@@ -38,7 +38,9 @@ def read_split(path: str | Path) -> list[dict]:
 
 def load_dataset(data_dir: str | Path) -> dict[str, list[dict]]:
     data_dir = Path(data_dir)
-    return {split: read_split(data_dir / f"{split}.jsonl") for split in ("train", "val", "test", "ood")}
+    return {
+        split: read_split(data_dir / f"{split}.jsonl") for split in ("train", "val", "test", "ood")
+    }
 
 
 def _target_ids(row: dict, ctx: int) -> list[int]:
@@ -197,9 +199,11 @@ def train(
             batches += 1
 
         val = evaluate(model, data["val"], spec, grammar)
-        memory = {"epoch": epoch, "loss": epoch_loss / max(batches, 1), **{
-            k: v for k, v in val.items() if k != "predictions"
-        }}
+        memory = {
+            "epoch": epoch,
+            "loss": epoch_loss / max(batches, 1),
+            **{k: v for k, v in val.items() if k != "predictions"},
+        }
         history.append(memory)
         if verbose:
             print(
@@ -229,9 +233,7 @@ def train(
         "params": int(sum(p.numel() for p in model.parameters())),
         "best_epoch": best["epoch"],
         "train_seconds": round(time.time() - started, 2),
-        "data_sha256": {
-            split: sha256_file(data_dir / f"{split}.jsonl") for split in data
-        },
+        "data_sha256": {split: sha256_file(data_dir / f"{split}.jsonl") for split in data},
         "teacher_forced": {
             "val": _teacher_forced_accuracy(model, data["val"], spec, vocab.size),
         },
@@ -240,12 +242,8 @@ def train(
     }
     for split in ("val", "test", "ood"):
         result = evaluate(model, data[split], spec, grammar)
-        metrics["splits"][split] = {
-            k: v for k, v in result.items() if k != "predictions"
-        }
-    (run_dir / "metrics.json").write_text(
-        json.dumps(metrics, indent=2) + "\n", encoding="utf-8"
-    )
+        metrics["splits"][split] = {k: v for k, v in result.items() if k != "predictions"}
+    (run_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     (run_dir / "spec.json").write_text(
         json.dumps({**asdict(spec), "source": None}, indent=2, default=str) + "\n",
         encoding="utf-8",

@@ -55,7 +55,9 @@ def main(argv: list[str] | None = None) -> int:
     if not args.quiet:
         print(f"\nmodel   : {spec.id}")
         print(f"params  : {metrics['params']}")
-        print(f"best    : epoch {metrics['best_epoch']} (val exact {metrics['splits']['val']['exact_match']:.3f})")
+        print(
+            f"best    : epoch {metrics['best_epoch']} (val exact {metrics['splits']['val']['exact_match']:.3f})"
+        )
         for split in ("val", "test", "ood"):
             m = metrics["splits"][split]
             print(

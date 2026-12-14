@@ -35,7 +35,7 @@ def _int8_array(name: str, data: np.ndarray, bits: int) -> str:
         packed = np.zeros((values.size + 1) // 2, dtype=np.uint8)
         low, high = values[0::2], values[1::2]
         packed[: low.size] |= low
-        packed[: high.size] |= (high << 4)
+        packed[: high.size] |= high << 4
         flat = packed
         ctype = "uint8_t"
     else:
@@ -86,29 +86,29 @@ def config_header(model: QuantizedModel, grammar: Grammar, budget: dict) -> str:
         '#include "tinylm_config.h"',
         "",
         f'#define TINYLM_MODEL_ID "{meta["id"]}"',
-        f'#define TINYLM_KIND {KIND_CODES[meta["kind"]]}',
-        f'#define TINYLM_BITS {meta["bits"]}',
-        f'#define TINYLM_VOCAB {meta["vocab_size"]}',
-        f'#define TINYLM_D_MODEL {meta["d_model"]}',
-        f'#define TINYLM_N_LAYERS {meta["n_layers"]}',
-        f'#define TINYLM_N_HEADS {meta["n_heads"]}',
-        f'#define TINYLM_D_HEAD {meta["d_head"]}',
-        f'#define TINYLM_D_FF {meta["d_ff"]}',
-        f'#define TINYLM_CTX {meta["ctx"]}',
-        f'#define TINYLM_NORM_FACTOR {meta["norm_factor"]}',
-        f'#define TINYLM_EOS {table["eos"]}',
-        f'#define TINYLM_N_INTENTS {len(intents)}',
-        f'#define TINYLM_N_ARG_TOKENS {len(args_flat)}',
-        f'#define TINYLM_MAX_STEPS {grammar.max_steps}',
-        f'#define TINYLM_EXP_DIVISOR {int(meta["exp_lut_divisor"])}',
+        f"#define TINYLM_KIND {KIND_CODES[meta['kind']]}",
+        f"#define TINYLM_BITS {meta['bits']}",
+        f"#define TINYLM_VOCAB {meta['vocab_size']}",
+        f"#define TINYLM_D_MODEL {meta['d_model']}",
+        f"#define TINYLM_N_LAYERS {meta['n_layers']}",
+        f"#define TINYLM_N_HEADS {meta['n_heads']}",
+        f"#define TINYLM_D_HEAD {meta['d_head']}",
+        f"#define TINYLM_D_FF {meta['d_ff']}",
+        f"#define TINYLM_CTX {meta['ctx']}",
+        f"#define TINYLM_NORM_FACTOR {meta['norm_factor']}",
+        f"#define TINYLM_EOS {table['eos']}",
+        f"#define TINYLM_N_INTENTS {len(intents)}",
+        f"#define TINYLM_N_ARG_TOKENS {len(args_flat)}",
+        f"#define TINYLM_MAX_STEPS {grammar.max_steps}",
+        f"#define TINYLM_EXP_DIVISOR {int(meta['exp_lut_divisor'])}",
         "",
         "/* Static memory budget predicted by src/tinylm/export/budget.py */",
-        f'#define TINYLM_BUDGET_WEIGHTS {budget["weights_bytes"]}',
-        f'#define TINYLM_BUDGET_FLASH {budget["flash_estimate"]}',
-        f'#define TINYLM_BUDGET_SRAM {budget["sram_working"]}',
+        f"#define TINYLM_BUDGET_WEIGHTS {budget['weights_bytes']}",
+        f"#define TINYLM_BUDGET_FLASH {budget['flash_estimate']}",
+        f"#define TINYLM_BUDGET_SRAM {budget['sram_working']}",
         "",
         "/* Requantization constants: y = (acc * mult + (1 << (shift - 1))) >> shift */",
-        f'#define TINYLM_EMB_MULT {model.requant["emb"][0]}\n#define TINYLM_EMB_SHIFT {model.requant["emb"][1]}',
+        f"#define TINYLM_EMB_MULT {model.requant['emb'][0]}\n#define TINYLM_EMB_SHIFT {model.requant['emb'][1]}",
     ]
     for layer in range(int(meta["n_layers"]) if meta["kind"] == "transformer" else 0):
         res = model.requant[f"L{layer}.res"]
@@ -116,9 +116,9 @@ def config_header(model: QuantizedModel, grammar: Grammar, budget: dict) -> str:
         attn = model.requant[f"L{layer}.attn"]
         headers += [
             f"/* layer {layer} */",
-            f'#define TINYLM_L{layer}_RES_MULT {res[0]}\n#define TINYLM_L{layer}_RES_SHIFT {res[1]}',
-            f'#define TINYLM_L{layer}_ATT_MULT {att[0]}\n#define TINYLM_L{layer}_ATT_SHIFT {att[1]}',
-            f'#define TINYLM_L{layer}_ATTN_MULT {attn[0]}\n#define TINYLM_L{layer}_ATTN_SHIFT {attn[1]}',
+            f"#define TINYLM_L{layer}_RES_MULT {res[0]}\n#define TINYLM_L{layer}_RES_SHIFT {res[1]}",
+            f"#define TINYLM_L{layer}_ATT_MULT {att[0]}\n#define TINYLM_L{layer}_ATT_SHIFT {att[1]}",
+            f"#define TINYLM_L{layer}_ATTN_MULT {attn[0]}\n#define TINYLM_L{layer}_ATTN_SHIFT {attn[1]}",
         ]
     headers.append("")
     headers.append(_uint16_array("TINYLM_EXP_LUT", lut))

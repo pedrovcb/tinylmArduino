@@ -11,6 +11,8 @@
 | [safety.md](safety.md) | borrowed-board rules, backup/restore, recovery, lending checklist |
 | [reproducibility.md](reproducibility.md) | seeds, pinned versions, the command behind every table |
 | [reproduce.md](reproduce.md) | end-to-end reproduction from a clean machine |
+| [../artifacts/README.md](../artifacts/README.md) | committed models, headers and measured accuracies |
+| [../results/README.md](../results/README.md) | result layout and what is committed |
 
 Conventions: code, comments and `README` files are written in English (the
 repository is public and the paper is in English). Task/grammar documentation

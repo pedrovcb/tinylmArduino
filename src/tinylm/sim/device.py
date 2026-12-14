@@ -60,7 +60,7 @@ def build_device(headers_dir: str | Path, binary: str | Path | None = None) -> P
 
 @dataclass
 class DeviceReply:
-    kind: str          # "A", "OK", "INFO", "MEM", "E"
+    kind: str  # "A", "OK", "INFO", "MEM", "E"
     tokens: list[int]
     fields: dict[str, str]
     raw: str

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 from tinylm.data.dataset import SPLITS, generate, write_dataset
 from tinylm.data.templates import all_rendered_phrases, number_to_words
 from tinylm.data.tokenizer import Tokenizer, Vocab, normalize_text, tokenize

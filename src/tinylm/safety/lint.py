@@ -38,7 +38,14 @@ def lint_firmware(root: str | Path | None = None, rules: dict | None = None) -> 
             for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
                 for regex in forbidden:
                     if regex.search(line):
-                        issues.append(LintIssue(str(path.relative_to(root)), number, f"forbidden API /{regex.pattern}/", line))
+                        issues.append(
+                            LintIssue(
+                                str(path.relative_to(root)),
+                                number,
+                                f"forbidden API /{regex.pattern}/",
+                                line,
+                            )
+                        )
                 if allowed_token not in line:
                     for regex in pin_apis:
                         if regex.search(line):

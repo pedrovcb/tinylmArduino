@@ -31,11 +31,11 @@ class BagOfWordsMLP(nn.Module):
 
     def forward(self, ids: torch.Tensor) -> torch.Tensor:
         """[B, T] ids -> [B, 3, V] logits."""
-        embedded = self.tok(ids)                        # [B, T, d]
+        embedded = self.tok(ids)  # [B, T, d]
         mask = (ids != 0).unsqueeze(-1).to(embedded.dtype)
         total = (embedded * mask).sum(dim=1)
         count = mask.sum(dim=1).clamp(min=1.0)
-        pooled = total / count                          # [B, d]
+        pooled = total / count  # [B, d]
         pooled = self.dropout(pooled)
         return torch.stack([head(pooled) for head in self.heads], dim=1)
 
