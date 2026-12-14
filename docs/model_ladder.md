@@ -80,12 +80,16 @@ For the transformer:
 There is no KV cache: the command is short, so the firmware simply re-runs the
 prefix forward pass for each of the three output steps.
 
-The R3 profile allows 1024 B of model budget, so M-R3 is expected to **not fit**
-as specified and the first honest result of the paper is the measured limit
-(d=16, ctx=8 fits; ctx=12 needs the GRU). `export_c.py` refuses to write a
-header that the profile cannot hold, and the failing report is kept in
-`results/` — that is a result, not a bug to hide. The exact numbers are filled
-in from the compiler output once the board is available.
+The R3 profile allows 1024 B of model budget, so M-R3 exceeds the budget and
+`export_c.py` refuses to write the header unless `--allow-overflow` is passed.
+That is a *prediction*, not a measurement.
+
+The **compiler** (no board needed) is the other half: with arduino-cli 1.6.0,
+B1 links on the R3 (1 307 B of SRAM, 741 B left for the stack) while
+`lm-r3-8b-d16-l1` does not link (2 573 B of 2 048 B). Both reports are in
+`results/build/uno_r3/`. So the honest result is "the baseline fits the R3, the
+causal LM does not" — see `docs/hardware_notes.md` for the full table and for
+what was collected without a board.
 
 ## Training
 

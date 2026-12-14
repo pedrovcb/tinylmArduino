@@ -20,9 +20,15 @@ Nothing here is edited by hand. `tinylm report` reads `results/raw` plus the run
 manifests and rebuilds the tables and figures; `docs/reproducibility.md` maps each
 number to the command that produces it.
 
+The committed `results/build/*/build.json` reports were produced by
+`arduino-cli compile` **without a board attached** (`"method": "compiler-only"`,
+`"board_attached": false`): they contain link-time flash/SRAM sizes and the raw
+compiler output, including the R3 failure that documents the SRAM limit.
+
 At the time of writing, this repository contains **no hardware run yet** — the
 boards were not connected to the machine that built it. The committed numbers are
-the integer-reference measurements in `artifacts/README.md` and the golden host
-test. Anything that needs a physical board is listed as `[VERIFICAR]` in
+the integer-reference accuracies (`artifacts/`) and the golden host test, both
+collected without a board. Anything that needs a physical board (latency, stack
+peak, free RAM, device accuracy, verified restore) is listed as `[VERIFICAR]` in
 `docs/reproducibility.md` and is filled in by the first `tinylm run --suite
 standard` on each board.

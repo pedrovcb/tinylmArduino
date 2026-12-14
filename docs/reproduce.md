@@ -69,13 +69,14 @@ Training the whole ladder takes minutes on a laptop CPU (no GPU needed).
 
 ## 5. What each stage proves
 
-| Stage | Proves |
-|---|---|
-| `pytest` | dataset has no leakage, quantization error is bounded, the integer reference is exact, the C kernel matches it on the host, the safety lint passes |
-| `tinylm verify` | the committed artifacts were not altered and match model/headers/metrics |
-| `tinylm run --board sim` | the whole pipeline works end to end (not the hardware numbers) |
-| `tinylm run --board <uno>` | on-device accuracy, latency, memory, and the restore |
-| `tinylm report` | every number in the report came from `results/raw` |
+| Stage | Proves | Board? |
+|---|---|---|
+| `pytest` | dataset has no leakage, quantization error is bounded, the integer reference is exact, the C kernel matches it on the host, the safety lint passes | **no board** |
+| `tinylm verify` | the committed artifacts were not altered and match model/headers/metrics | **no board** |
+| `scripts/build_and_flash.py` | the firmware fits: flash and static SRAM from the compiler/linker | **no board** |
+| `tinylm run --board sim` | the whole pipeline works end to end (not the hardware numbers) | **no board** |
+| `tinylm run --board <uno>` | on-device accuracy, latency, memory, and the restore | **on board** |
+| `tinylm report` | every number in the report came from `results/raw` | **no board** |
 
 ## 6. Timing expectations
 

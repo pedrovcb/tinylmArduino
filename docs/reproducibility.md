@@ -46,22 +46,26 @@ CPython 3.12 on Linux. `setup.sh` tries the hashed install first and falls back 
 
 ## 4. What is verified and what is not
 
-Verified on this machine:
+**Collected without a board** (`no board`):
 
 - the integer NumPy reference and the C kernel agree **bit for bit** on all 60
   golden sentences of the shipped `lm-r3-8b-d16-l1` artifact;
 - the shipped artifacts reproduce the accuracies in `artifacts/README.md`
   (test 0.924 / ood 0.876 for `lm-r3-8b-d16-l1`);
+- flash and static SRAM from `arduino-cli compile` for all five models
+  (`results/build/`, `"method": "compiler-only"`, `"board_attached": false`);
 - `pytest` passes without a board and without PyTorch (except the tests marked
   `needs_torch`, which are skipped automatically);
-- the simulator runs the same kernel through the same serial protocol.
+- the simulator runs the same kernel through the same serial protocol (marked
+  `SIMULATED`).
 
-**Not verified here** (no hardware, no arduino-cli cores in this environment):
+**Requires a board — not collected yet** (`on board`):
 
-- `arduino-cli compile` for R3/R4 and the real flash/SRAM numbers (CI runs
-  compile-only; the numbers must be collected on the machine with the boards);
-- latency, stack peak and free RAM on the physical boards;
-- read-back backup support on the R3/R4 and the R4 USB PID;
+- latency per token and end to end, measured with `micros()` on the device;
+- peak stack and free RAM at runtime;
+- accuracy and golden test executed on the device;
+- a verified backup/restore on a real board, plus the R3/R4 read-back support
+  and the R4 USB PID;
 - everything listed as `[VERIFICAR]` in `docs/hardware_notes.md` and
   `docs/architecture.md` §17.
 

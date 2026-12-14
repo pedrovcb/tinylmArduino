@@ -73,18 +73,51 @@ Nothing in the report is estimated: a missing number stays missing.
 The flash numbers include the weights plus a 4 KB allowance for the kernel; the
 compiler report from the board replaces the estimate in the paper's table.
 
-### Compiler output (measured 2026-12-14, arduino-cli 1.6.0)
+### Compiler output — collected **without a board**
+
+These are link-time sizes printed by `arduino-cli 1.6.0` + `avr-gcc` /
+`arm-none-eabi-gcc`; the board does not need to be connected. Every report is
+stored in `results/build/<board>/<model>/build.json` with
+
+```json
+"method": "compiler-only",
+"board_attached": false
+```
+
+and the raw compiler lines, so the provenance travels with the numbers.
 
 | Model | Board | Flash used / max | SRAM used / max | Result |
 |---|---|---|---|---|
 | `mlp-r3-8b-d16` | Uno R3 | 21 796 / 32 256 B (68 %) | 1 307 / 2 048 B (64 %), 741 B left for the stack | **links** |
-| `lm-r3-8b-d16-l1` | Uno R3 | 19 144 B before linking | — | **does not link**: `data section exceeds available space` |
+| `lm-r3-8b-d16-l1` | Uno R3 | 19 144 B before linking | 2 573 / 2 048 B (125 %) | **does not link**: `data section exceeds available space` |
 | `lm-r4-8b-d48-l2` | Uno R4 | 124 156 / 262 144 B (47 %) | 10 136 / 32 768 B (31 %) | **links** |
+| `lm-r4-8b-d64-l3` | Uno R4 | 227 332 / 262 144 B (87 %) | 12 056 / 32 768 B (37 %) | **links** |
+| `lm-r4-4b-d48-l2` | Uno R4 | 85 684 / 262 144 B (33 %) | 10 136 / 32 768 B (31 %) | **links** |
 
-So the R3 is not a dead end: the non-generative baseline (B1) fits and links; the
-causal LM at `ctx=12` does not. The 1 024 B `model_budget` in the profile is a
+This answers "does the firmware fit", not "how fast does it run". The R3 is not a
+dead end: the non-generative baseline links with 741 B to spare, while the causal
+LM at `ctx=12` does not. The 1 024 B `model_budget` of the profile is a
 conservative design target, which is why `export_c.py` still flags the MLP as
-"over budget" even though the compiler proves it links with 741 B to spare.
+"over budget" even though the compiler proves it links.
+
+### Provenance: collected without a board vs on the board
+
+| Information | How it was obtained | Board? |
+|---|---|---|
+| Dataset size and sha256 | `scripts/gen_dataset.py` -> `data/generated/manifest.json` | **no board** |
+| Float accuracy (val/test/ood) | training on the host, `scripts/train.py` | **no board** |
+| Quantized accuracy | `tinylm.infer_int` (integer NumPy, bit-exact with the C kernel) | **no board** |
+| Flash and static SRAM | `arduino-cli compile` (link-time sizes, table above) | **no board** |
+| C kernel == integer reference | golden host: gcc compiles the kernel on the PC | **no board** |
+| Full pipeline (protocol, CSVs, report) | `tinylm run --board sim`, marked `SIMULATED` | **no board** |
+| Latency per token / end to end | `micros()` inside the firmware | **on board** |
+| Peak stack and free RAM | the sketch's stack probe (AVR) | **on board** |
+| Accuracy on the device | serial benchmark | **on board** |
+| Golden test on hardware | comparison on the device | **on board** |
+| Verified backup/restore | the board adapter | **on board** |
+
+No row marked "on board" has been collected yet: no latency, no stack peak and no
+device accuracy exist in this repository.
 
 ## 5. Serial
 

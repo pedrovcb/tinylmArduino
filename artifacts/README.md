@@ -20,28 +20,38 @@ One folder per model of the ladder, each containing:
 `manifest.json` records the size and sha256 of every file; `tinylm verify`
 recomputes them and fails if anything changed.
 
-## Measured results (quantized, integer reference)
+## Accuracy — `infer_int` (no board)
 
-| Model | Board | val | test | ood | Fits |
+`infer_int` is the integer NumPy reference the firmware must reproduce bit for
+bit. These are its numbers, not device measurements.
+
+| Model | Board | val | test | ood | Budget (1 KB) |
 |---|---|---|---|---|---|
-| `mlp-r3-8b-d16` | Uno R3 | 0.989 | 0.946 | 0.918 | flash yes, **SRAM no** |
-| `lm-r3-8b-d16-l1` | Uno R3 | 0.891 | 0.924 | 0.876 | flash yes, **SRAM no** |
-| `lm-r4-8b-d48-l2` | Uno R4 | 0.946 | 0.913 | 0.856 | yes |
-| `lm-r4-8b-d64-l3` | Uno R4 | 1.000 | 0.978 | 0.897 | yes |
-| `lm-r4-4b-d48-l2` | Uno R4 | 0.696 | 0.511 | 0.557 | yes (4-bit ablation) |
+| `mlp-r3-8b-d16` | Uno R3 | 0.989 | 0.946 | 0.918 | above (1 148 B) |
+| `lm-r3-8b-d16-l1` | Uno R3 | 0.891 | 0.924 | 0.876 | above (2 364 B) |
+| `lm-r4-8b-d48-l2` | Uno R4 | 0.946 | 0.913 | 0.856 | within |
+| `lm-r4-8b-d64-l3` | Uno R4 | 1.000 | 0.978 | 0.897 | within |
+| `lm-r4-4b-d48-l2` | Uno R4 | 0.696 | 0.511 | 0.557 | within (4-bit ablation) |
 
-Two different questions are reported for the R3:
+## Compiler — no board
 
-- **Budget (prediction):** both rows exceed the conservative 1 024 B model budget,
-  so `export_c.py` refuses the header unless `--allow-overflow` is passed and
-  `budget.json` stays `"fits": false`.
-- **Compiler (measurement):** with arduino-cli 1.6.0 the MLP **links**
-  (21 796 B flash / 1 307 B SRAM, 741 B left for the stack) while `lm-r3-8b-d16-l1`
-  **does not link** (`data section exceeds available space`). The reports are in
-  `results/build/uno_r3/`.
+Link-time sizes from `arduino-cli 1.6.0`; reports in `results/build/` with
+`"method": "compiler-only"` and `"board_attached": false`.
 
-That is the honest limit the paper discusses: on a 2 KB SRAM part, at `ctx=12`,
-the non-generative baseline fits and the causal LM does not.
+| Model | Flash used / max | SRAM used / max | Result |
+|---|---|---|---|
+| `mlp-r3-8b-d16` | 21 796 / 32 256 B | 1 307 / 2 048 B (741 B for the stack) | **links** |
+| `lm-r3-8b-d16-l1` | 19 144 B before linking | 2 573 / 2 048 B | **does not link** |
+| `lm-r4-8b-d48-l2` | 124 156 / 262 144 B | 10 136 / 32 768 B | links |
+| `lm-r4-8b-d64-l3` | 227 332 / 262 144 B | 12 056 / 32 768 B | links |
+| `lm-r4-4b-d48-l2` | 85 684 / 262 144 B | 10 136 / 32 768 B | links |
+
+The budget is a conservative design target used before compiling; the compiler is
+the fact. On a 2 KB SRAM part at `ctx=12` the non-generative baseline links and
+the causal LM does not — that is the limit the paper discusses.
+
+**Nothing here was measured on a board.** Latency, stack peak, free RAM and
+device accuracy require hardware and do not exist in this release.
 
 Accuracy of the quantized models was measured with `tinylm.infer_int` (NumPy,
 integer only), not with the float model. The golden host test checks that the C
