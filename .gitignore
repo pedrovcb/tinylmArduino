@@ -4,7 +4,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .eggs/
-build/
+/build/
 dist/
 .pytest_cache/
 .ruff_cache/
@@ -31,8 +31,8 @@ audit.jsonl
 
 # Build outputs (results/build/ is committed on purpose: those are the
 # flash/SRAM numbers from the compiler)
-build/
-dist/
+/build/
+/dist/
 
 # Device backups: never publish a board owner's firmware
 backups/
