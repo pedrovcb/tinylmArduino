@@ -113,6 +113,7 @@ O `zip` já contém tudo (relatório, figuras, CSVs, `run.json`, `audit.jsonl` e
 | `preflight needs --confirm` | você rodou sem terminal interativo; adicione `--confirm` |
 | o run parou no backup | é esperado no R4: responda que tem o sketch original, ou use `--no-backup-original-known` |
 | quer refazer | rode de novo; cada execução cria uma pasta nova, nada é sobrescrito |
+| `verify` acusa hash de **todos** os arquivos | clone antigo com CRLF: clone de novo, ou rode `git rm --cached -r .` e `git reset --hard` (o `.gitattributes` força LF) |
 
 ## 8. O que é medido na placa (e o que não é)
 

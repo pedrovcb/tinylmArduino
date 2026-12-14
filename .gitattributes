@@ -1,0 +1,19 @@
+# Byte-identical checkouts on every OS.
+#
+# The repository ships sha256 manifests (artifacts/manifest.json,
+# data/generated/manifest.json) computed over LF text. Without this file a
+# Windows checkout with core.autocrlf=true rewrites every text file to CRLF and
+# `tinylm verify` fails on all of them — the hashes, not the data, would be wrong.
+# eol=lf takes precedence over core.autocrlf, so the bytes are the same on Linux,
+# macOS and Windows.
+* text=auto eol=lf
+
+# Real binaries: never touch them.
+*.npz binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.hex binary
+*.bin binary
+*.pt binary

@@ -182,6 +182,7 @@ result, not a bug.
 | two models show the same flash/SRAM | rebuild: `scripts/build_and_flash.py` uses `--clean` to avoid the arduino-cli object cache |
 | run stops at the backup step | expected without read-back support; confirm you have the original sketch, or pass `--no-backup-original-known` |
 | interrupted run leaves `RUN_IN_PROGRESS` | `tinylm restore --board <id>`, then run again |
+| `tinylm verify` reports every hash as mismatched | the checkout converted LF to CRLF; re-clone (`.gitattributes` forces LF) — `verify` now says so explicitly |
 | `tinylm report --latest` picks the wrong board | pass `--run results/raw/<board>/<model>/<run_id>/run.json` |
 
 `--dry-run` prints the build/upload commands and stops before the serial
