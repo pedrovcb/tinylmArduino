@@ -1,5 +1,7 @@
 **Português (Brasil)** | [English](README.md)
 
+> **Professor(a): para rodar no Windows com o Arduino Uno R4 WiFi, siga o passo a passo de [`GUIA_R4_WIFI_WINDOWS.md`](GUIA_R4_WIFI_WINDOWS.md) — do clone ao `.zip` do relatório para compartilhar.**
+
 # tinylmArduino
 
 Modelos de linguagem minúsculos para interpretar comandos em linguagem natural no
@@ -179,6 +181,11 @@ português do guia principal.
 - Extensão PT-BR: os gabaritos e um vocabulário separado estão no repositório; treinar
   modelos em português e normalizar números por extenso em português são trabalho
   futuro.
+- Resultados de execução (hardware, simulado, relatórios e pacotes) **não são
+  versionados**: são gerados localmente em `results/`, `reports/` e `dist/` e
+  compartilhados pelo `.zip` gerado por `tinylm report --latest --zip`.
+- Escopo v2: o Uno R4 é a placa de testes em hardware; o Uno R3 é apenas análise
+  de orçamento por compilação (gravação exige `--enable-r3-hardware`).
 
 ## Licença
 

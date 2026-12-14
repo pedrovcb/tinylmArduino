@@ -143,11 +143,14 @@ for core, version in data['cores'].items():
 
 $env:PATH = "$Tools;$env:PATH"
 
-Say "done."
-Write-Host "  .\.venv\Scripts\Activate.ps1"
-Write-Host "  .\.venv\Scripts\tinylm doctor"
-Write-Host "  .\.venv\Scripts\tinylm run --board uno_r4_wifi --suite standard"
+Say "done. Next steps (no need to activate the venv):"
+Write-Host "  .\tinylm.cmd doctor"
+Write-Host "  .\tinylm.cmd detect"
+Write-Host "  .\tinylm.cmd run --board sim --suite smoke"
+Write-Host "  .\tinylm.cmd run --board auto --suite standard --confirm"
+Write-Host "  .\tinylm.cmd report --latest --zip"
 Write-Host ""
+Write-Host "Step-by-step guide: GUIA_R4_WIFI_WINDOWS.md"
 Write-Host "If the board is not detected: install the CH340/CP210x driver (only for clone"
 Write-Host "boards), close the Arduino IDE / serial monitor, and check the COM port in"
 Write-Host "Device Manager. The Uno R4 uses native USB and needs no driver on Windows 10+."

@@ -1,3 +1,5 @@
+> **Guia principal atualizado:** siga [`../GUIA_R4_WIFI_WINDOWS.md`](../GUIA_R4_WIFI_WINDOWS.md) (do clone ao `.zip` para compartilhar). Este arquivo permanece como notas técnicas de apoio.
+
 # Windows + Arduino Uno R4 WiFi — passo a passo
 
 Guia curto para rodar o benchmark numa máquina Windows com o **Uno R4 WiFi** e

@@ -81,17 +81,17 @@ jobs:
       - name: pytest (no board, no training)
         shell: pwsh
         run: .\.venv\Scripts\python.exe -m pytest -q
-      - name: guided run on the virtual device
+      - name: guided run on the virtual device (wrapper used in the professor guide)
         shell: pwsh
-        run: .\.venv\Scripts\tinylm.exe run --board sim --suite smoke --no-report
+        run: .\tinylm.cmd run --board sim --suite smoke --no-report
       - name: report + shareable package
         shell: pwsh
-        run: .\.venv\Scripts\tinylm.exe report --latest --zip
+        run: .\tinylm.cmd report --latest --zip
       - name: verify the package we would ask someone to send
         shell: pwsh
         run: |
           $zip = (Get-ChildItem dist\*.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
-          .\.venv\Scripts\tinylm.exe verify --package $zip
+          .\tinylm.cmd verify --package $zip
       - name: compile the R4 WiFi sketch on Windows
         shell: pwsh
         run: .\.venv\Scripts\python.exe scripts\build_and_flash.py --board uno_r4_wifi --model lm-r4-8b-d48-l2

@@ -1,5 +1,7 @@
 **English** | [Português (Brasil)](README.pt-BR.md)
 
+> **Professor (pt-BR):** Windows + Arduino Uno R4 WiFi step-by-step guide: [`GUIA_R4_WIFI_WINDOWS.md`](GUIA_R4_WIFI_WINDOWS.md).
+
 # tinylmArduino
 
 Tiny language models for natural-language command parsing on the **Arduino Uno R3**
