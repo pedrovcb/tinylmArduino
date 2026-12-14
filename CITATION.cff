@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite the paper and the software."
+title: "tinylmArduino: tiny language models for Arduino Uno R3 and R4"
+abstract: >-
+  Reproducible pipeline (dataset, training, integer quantization, C export,
+  firmware and on-device benchmark) for natural-language command parsing on the
+  Arduino Uno R3 and Uno R4.
+authors:
+  - family-names: "Bedor"
+    given-names: "Pedro"
+type: software
+license: MIT
+repository-code: "https://github.com/pedrovcb/tinylmArduino"
+keywords:
+  - tinyml
+  - arduino
+  - quantization
+  - robotics
+  - language-models
