@@ -73,6 +73,19 @@ Nothing in the report is estimated: a missing number stays missing.
 The flash numbers include the weights plus a 4 KB allowance for the kernel; the
 compiler report from the board replaces the estimate in the paper's table.
 
+### Compiler output (measured 2026-12-14, arduino-cli 1.6.0)
+
+| Model | Board | Flash used / max | SRAM used / max | Result |
+|---|---|---|---|---|
+| `mlp-r3-8b-d16` | Uno R3 | 21 796 / 32 256 B (68 %) | 1 307 / 2 048 B (64 %), 741 B left for the stack | **links** |
+| `lm-r3-8b-d16-l1` | Uno R3 | 19 144 B before linking | — | **does not link**: `data section exceeds available space` |
+| `lm-r4-8b-d48-l2` | Uno R4 | 124 156 / 262 144 B (47 %) | 10 136 / 32 768 B (31 %) | **links** |
+
+So the R3 is not a dead end: the non-generative baseline (B1) fits and links; the
+causal LM at `ctx=12` does not. The 1 024 B `model_budget` in the profile is a
+conservative design target, which is why `export_c.py` still flags the MLP as
+"over budget" even though the compiler proves it links with 741 B to spare.
+
 ## 5. Serial
 
 - 115200 baud on both boards.

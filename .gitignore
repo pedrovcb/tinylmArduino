@@ -29,8 +29,9 @@ reports/
 # Audit log of device writes (local, may contain board identifiers)
 audit.jsonl
 
-# Compiler reports and build outputs
-results/build/
+# Build outputs (results/build/ is committed on purpose: those are the
+# flash/SRAM numbers from the compiler)
+build/
 dist/
 
 # Device backups: never publish a board owner's firmware

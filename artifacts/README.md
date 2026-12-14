@@ -30,11 +30,18 @@ recomputes them and fails if anything changed.
 | `lm-r4-8b-d64-l3` | Uno R4 | 1.000 | 0.978 | 0.897 | yes |
 | `lm-r4-4b-d48-l2` | Uno R4 | 0.696 | 0.511 | 0.557 | yes (4-bit ablation) |
 
-The two R3 rows are **negative results, reported as such**: the flash fits, but
-the static working set (activations + FFN row + logits) does not fit the 1 KB
-model budget on a 2 KB SRAM part at `ctx=12`. That is the measured limit the
-paper discusses; `export_c.py` refuses to produce a header for them unless
-`--allow-overflow` is passed, and the exported budget stays `"fits": false`.
+Two different questions are reported for the R3:
+
+- **Budget (prediction):** both rows exceed the conservative 1 024 B model budget,
+  so `export_c.py` refuses the header unless `--allow-overflow` is passed and
+  `budget.json` stays `"fits": false`.
+- **Compiler (measurement):** with arduino-cli 1.6.0 the MLP **links**
+  (21 796 B flash / 1 307 B SRAM, 741 B left for the stack) while `lm-r3-8b-d16-l1`
+  **does not link** (`data section exceeds available space`). The reports are in
+  `results/build/uno_r3/`.
+
+That is the honest limit the paper discusses: on a 2 KB SRAM part, at `ctx=12`,
+the non-generative baseline fits and the causal LM does not.
 
 Accuracy of the quantized models was measured with `tinylm.infer_int` (NumPy,
 integer only), not with the float model. The golden host test checks that the C
