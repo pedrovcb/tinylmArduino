@@ -2,6 +2,8 @@
   "board": "uno_r4_minima",
   "fqbn": "arduino:renesas_uno:minima",
   "model": "lm-r4-8b-d48-l2",
+  "method": "compiler-only",
+  "board_attached": false,
   "command": [
     "arduino-cli",
     "compile",

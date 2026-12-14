@@ -1,0 +1,29 @@
+{
+  "board": "uno_r4_minima",
+  "fqbn": "arduino:renesas_uno:minima",
+  "model": "lm-r4-8b-d64-l3",
+  "method": "compiler-only",
+  "board_attached": false,
+  "command": [
+    "arduino-cli",
+    "compile",
+    "--fqbn",
+    "arduino:renesas_uno:minima",
+    "--build-property",
+    "compiler.cpp.extra_flags=-I/home/vcbpe/Projects/tinylmArduino/firmware/generated/lm-r4-8b-d64-l3",
+    "--build-property",
+    "compiler.c.extra_flags=-I/home/vcbpe/Projects/tinylmArduino/firmware/generated/lm-r4-8b-d64-l3",
+    "--library",
+    "/home/vcbpe/Projects/tinylmArduino/firmware/common",
+    "--output-dir",
+    "/home/vcbpe/Projects/tinylmArduino/build/uno_r4_minima/lm-r4-8b-d64-l3",
+    "/home/vcbpe/Projects/tinylmArduino/firmware/sketch_r4"
+  ],
+  "returncode": 0,
+  "flash_bytes": 227332,
+  "flash_max": 262144,
+  "sram_bytes": 12056,
+  "sram_free": 20712,
+  "stdout_tail": "Sketch uses 227332 bytes (86%) of program storage space. Maximum is 262144 bytes.\nGlobal variables use 12056 bytes (36%) of dynamic memory, leaving 20712 bytes for local variables. Maximum is 32768 bytes.\n",
+  "stderr_tail": ""
+}

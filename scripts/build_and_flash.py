@@ -103,6 +103,10 @@ def main(argv: list[str] | None = None) -> int:
         "board": board.id,
         "fqbn": board.fqbn,
         "model": args.model,
+        # Provenance: these numbers come from the compiler/linker only. No board
+        # was attached, so flash/SRAM here are static sizes, not runtime memory.
+        "method": "compiler-only",
+        "board_attached": False,
         "command": compile_plan.argv,
         "returncode": result.returncode,
         "flash_bytes": None,

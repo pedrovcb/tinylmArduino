@@ -2,6 +2,8 @@
   "board": "uno_r3",
   "fqbn": "arduino:avr:uno",
   "model": "lm-r3-8b-d16-l1",
+  "method": "compiler-only",
+  "board_attached": false,
   "command": [
     "arduino-cli",
     "compile",
