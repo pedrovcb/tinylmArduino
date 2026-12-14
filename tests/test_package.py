@@ -73,3 +73,17 @@ def test_fingerprint_is_stable_for_the_same_file(tmp_path):
     run, report = _fake_run(tmp_path)
     package = build_package(run, report)
     assert fingerprint(package.path) == fingerprint(package.path)
+
+
+def test_verify_explains_a_crlf_checkout(tmp_path):
+    """A Windows checkout that converts LF to CRLF must get a clear hint."""
+    from tinylm.cli import _line_ending_hint
+    from tinylm.data.dataset import sha256_file
+
+    text = tmp_path / "data.jsonl"
+    text.write_bytes(b'{"a": 1}\n{"b": 2}\n')
+    expected = sha256_file(text)
+    text.write_bytes(b'{"a": 1}\r\n{"b": 2}\r\n')
+    hint = _line_ending_hint(text, expected)
+    assert "CRLF" in hint and "autocrlf" in hint
+    assert _line_ending_hint(text, "0" * 64) == ""

@@ -420,6 +420,25 @@ def cmd_report(args) -> int:
     return 0
 
 
+def _line_ending_hint(path: Path, expected: str) -> str:
+    """Explain a hash mismatch caused only by CRLF (Windows checkout)."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return ""
+    if b"\r\n" not in data:
+        return ""
+    import hashlib
+
+    normalized = data.replace(b"\r\n", b"\n")
+    if hashlib.sha256(normalized).hexdigest() == expected:
+        return (
+            " (content matches after normalizing line endings: this checkout "
+            "converted LF to CRLF; re-clone or set core.autocrlf=false)"
+        )
+    return ""
+
+
 def cmd_verify(args) -> int:
     if getattr(args, "package", None):
         from .report.package import fingerprint, verify_package
@@ -449,7 +468,8 @@ def cmd_verify(args) -> int:
                 continue
             digest = sha256_file(path)
             if digest != info["sha256"]:
-                problems.append(f"hash mismatch: {model}/{relative}")
+                hint = _line_ending_hint(path, info["sha256"])
+                problems.append(f"hash mismatch: {model}/{relative}{hint}")
     if problems:
         print("verify FAILED")
         for problem in problems:
